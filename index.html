@@ -166,7 +166,7 @@ const DAY=864e5;
 
 const MEDS={
  bax:{id:'bax',name:'Baxdrostat',brand:'Baxfendy',field:'hypertension',bg:'#2c3a9e',tint:'#e9ebf8',
-  store:{papers:'radar:bax:papers',meta:'radar:bax:meta'},
+  store:{papers:'er2:bax:papers',meta:'er2:bax:meta'},
   rx:/\b(baxdrostat|baxfendy|CIN-107|RO-?6836191)\b/i,
   pubmed:'baxdrostat[tiab] OR baxfendy[tiab] OR "CIN-107"[tiab] OR RO6836191[tiab] OR baxdrostat[nm]',
   epmc:['baxdrostat','baxfendy','CIN-107','RO6836191'],
@@ -174,18 +174,18 @@ const MEDS={
   label:{text:'Baxfendy, in combination with other antihypertensive drugs, is indicated for the treatment of hypertension, to lower blood pressure in adults who are not adequately controlled on other agents.',
     url:'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=b1fc1ee7-facc-4099-b3db-a4c1daeaa4be'},
   domains:[
-   ['Hypertension',['hypertension','hypertensive','blood pressure','antihypertensive*','uncontrolled']],
+   ['Hypertension',['hypertension','hypertensive','blood pressure','antihypertensive*','uncontrolled','bp','systolic']],
    ['Resistant',['resistant hypertension','treatment-resistant','treatment resistant','resistant arterial hypertension','difficult-to-treat','difficult-to-control','hypertension resistante']],
    ['24-hour',['ambulatory','24-hour','24-h','24 h','nocturnal','night-time','nighttime','dipping']],
    ['Aldosteronism',['primary aldosteronism','hyperaldosteronism','aldosterone-producing','primary hyperaldosteronism']],
-   ['Kidney',['chronic kidney disease','ckd','kidney','renal','cardiorenal','albuminuri*','egfr','nephropath*','proteinuri*']],
+   ['Kidney',['chronic kidney disease','ckd','kidney','renal','cardiorenal','albuminuri*','urine albumin','albumin-to-creatinine','uacr','egfr','nephropath*','proteinuri*']],
    ['Heart',['heart failure','left ventricular','myocard*','cardiac','cardiovascular outcomes','cardiovascular death','atrial fibrillation']],
-   ['Pharmacology',['pharmacokinetic*','pharmacodynamic*','healthy volunteers','healthy participants','healthy subjects','drug-drug interaction*','drug interaction*','cyp11b2','cyp11b1','structure-based','crystal structure','selectivity','in vitro','assay','bioavailab*','first approval']],
+   ['Pharmacology',['qtc*','qt interval*','pharmacokinetic*','pharmacodynamic*','healthy volunteers','healthy participants','healthy subjects','drug-drug interaction*','drug interaction*','cyp11b2','cyp11b1','structure-based','crystal structure','selectivity','in vitro','assay','bioavailab*','first approval']],
    ['Safety',['hyperkal*','hyponat*','serum potassium','adverse event','adverse events','safety','tolerability','adrenal insufficiency','cortisol','hypotension']]],
   sectors:['Resistant','Hypertension','24-hour','Aldosteronism','Kidney','Heart','Pharmacology'],
   names:{'24-hour':'24-hour'}},
  ani:{id:'ani',name:'Anifrolumab',brand:'Saphnelo',field:'lupus',bg:'#07505f',tint:'#e4eff1',
-  store:{papers:'radar:papers',meta:'radar:meta'},          // same place as the earlier Radar, so its library carries over
+  store:{papers:'er2:ani:papers',meta:'er2:ani:meta'},
   rx:/\b(anifrolumab|saphnelo)\b/i,
   pubmed:'anifrolumab[tiab] OR saphnelo[tiab] OR anifrolumab[nm]',
   epmc:['anifrolumab','saphnelo'],
@@ -216,7 +216,7 @@ const ymd=(t,sep)=>{const d=new Date(t);return [d.getFullYear(),String(d.getMont
    domains") cannot mis-file a haematology paper.
    Text is compared without accents, so French records match too.
    A term ending in * matches as a prefix (cutane* → cutané, cutanée, cutanés). */
-const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[‐-―]/g,'-').toLowerCase();
 MEDS.ani.domains=[
  ['Skin',['skin','cutaneous','cutane*','clasi','rash','mucocutaneous','dermatolog','alopeci*','discoid',
    'cuir chevelu','morphea','morphee','lichen scl*','erythema','skin lesion','panniculitis','photosensitiv',
@@ -257,7 +257,10 @@ function re(t){
   }
   return reCache[t];
 }
-function clearCache(p){delete p._dom;delete p._des;delete p._n;delete p._ind;delete p._dq;delete p._nq;delete p._iq;delete p._sec;delete p._kr;}
+const LABELS=/(^|[.!?)]\s+)(Background(?:\/Purpose)?|Objectives?|Aims?|Purpose|Introduction|Methods?|Patients and [Mm]ethods|Materials and [Mm]ethods|Results?|Findings|Conclusions?|Interpretation|Discussion)\s+(?=(?:[A-Z][a-z]|[A-Z]\s|\d|[A-Z]{2,}))/g;
+const GLUED=/(^|[.!?)])\s*(Background|Objectives?|Aims?|Introduction|Methods?|Results?|Findings|Conclusions?|Discussion)(?=[A-Z][a-z]|[A-Z]{2,}|\d)/g;
+const absOf=p=>p._ab!==undefined?p._ab:(p._ab=String(p.abstract||'').replace(/\s+/g,' ').trim().replace(/^ABSTRACT\s*:?\s*(?=[A-Z])/i,'').replace(GLUED,'$1 $2: ').replace(LABELS,'$1$2: ').trim());
+function clearCache(p){delete p._ab;delete p._dt;delete p._dom;delete p._des;delete p._n;delete p._ind;delete p._dq;delete p._nq;delete p._iq;delete p._sec;delete p._kr;}
 /* The sentence around a match, so every automatic value can show where it came from. */
 function sentenceAt(text,idx){
   const t=String(text||'').replace(/\s+/g,' ');if(!t)return '';
@@ -285,7 +288,7 @@ function domainsOf(p){
    other studies ("a pooled post hoc analysis of the TULIP trials showed...").
    Then PubMed's own publication types, then the abstract. */
 const DESIGNS=[
-  ['meta','Meta-analysis',/meta[\s-]?analys|systematic review|revue systematique/],
+  ['meta','Meta-analysis',/meta[\s-]?analys|systematic (?:literature )?review|revue systematique/],
   ['posthoc','Post hoc analysis',/post[\s-]?hoc|pooled analys|secondary analys|exploratory analys|subgroup analys|analyse post/],
   ['rct','Randomised trial',/randomi[sz]ed|randomise|placebo|double[\s-]blind|phase (?:2b?|3|ii|iib|iii)\b|\btulip[\s-]?(?:1|2|sc|lte)\b|\bmuse\b|\blavender\b/],
   ['case','Case report or series',/case reports?\b|case series|\ba case of|\bcas clinique|\bpatient (?:with|presenting)|\bpatiente (?:avec|atteinte)|report of (?:a|one|two|three)\b|we (?:report|describe) (?:on )?(?:a|one|two|three|four|five|six|\d+) (?:patients?|cases?|women|men)|\bin a (?:woman|man|patient|girl|boy)\b|chez une patiente|chez un patient/],
@@ -298,15 +301,15 @@ const DESIGN_RANK=Object.fromEntries(COL_ORDER.map((k,i)=>[k,i]));
 /* A paper gets a study type only when it reports that study itself. Reviews and
    comments describe other people's trials, so a trial word somewhere in the
    abstract is never enough. When it is unclear, the record stays in Reviews. */
-const TITLE_DESIGN=/rationale and design|design and rationale|(?:study|trial) design|design and baseline|baseline characteristics (?:of|from) (?:the )?(?:phase|[\w-]+ trial)|(?:study|trial) protocol|protocol (?:for|of) (?:a|the)\b/;
-const TITLE_OTHER=/rationale and design|design and rationale|(?:study|trial) design|design and baseline|cost[\s-]effective|cost[\s-]utility|budget impact|economic (?:evaluation|analysis)|(?:study|trial) protocol|protocol (?:for|of) (?:a|the)\b|^(?:re|reply|comment|correction|erratum|response to|letter)\b|\b(?:reply|author'?s'? repl|commentary|editorial|viewpoint)\b/;
-const TITLE_REVIEW=/\b(?:review|update|overview|perspectives?|landscape|insights?|implications|critical appraisal|state of the art|advances|emerging|lessons|guidelines?|recommendations|consensus|current evidence|clinical evidence|regulatory approval|first approval|ready to change|what (?:is|do|does|we)|new era|future directions?|mechanisms?)\b/;
+const TITLE_DESIGN=/rationale and design|\bdesign of\b|design and rationale|(?:study|trial) design(?= and (?:baseline|rationale)|\s*(?:[:.,)]|$))|design and baseline|baseline characteristics (?:of|from) (?:the )?(?:phase|[\w-]+ trial)|(?:study|trial) protocol|protocol (?:for|of) (?:a|the)\b/;
+const TITLE_OTHER=/methodological concerns|^withdrawn\b|^retracted\b|physiolog(?:y|ically)[\s-]based|faculty opinions|coste[\s-]efectiv|: a response\.?$|rationale and design|design and rationale|(?:study|trial) design|design and baseline|cost[\s-]effective|cost[\s-]utility|budget impact|economic (?:evaluation|analysis)|(?:study|trial) protocol|protocol (?:for|of) (?:a|the)\b|^(?:re|reply|comment|correction|erratum|response to|letter)\b|\b(?:reply|author'?s'? repl|commentary|editorial|viewpoint)\b/;
+const TITLE_REVIEW=/\b(?:review|update|overview|perspectives?|landscape|insights?|implications|critical appraisal|state of the art|advances|emerging|lessons|guidelines?|recommendations|consensus|current evidence|clinical evidence|regulatory approval|first approval|ready to change|what (?:is|do|does|we)|new era|future directions?|(?<!proof[\s-]of[\s-])mechanisms?|revisiting|understanding|redefining|first-in-class)\b/;
 const REVIEW_TEXT=/purpose of (?:the |this )?review|recent findings\s*:|areas covered\s*:|expert opinion\s*:|\b(?:this|the present|our|in this|present) (?:\w+ ){0,3}(?:review|article summari|overview|commentary|editorial|perspective|viewpoint|chapter|drug evaluation)\b|\bwe (?:\w+ )?(?:review|summari[sz]e|discuss|outline|highlight)\b|narrative review|(?:article|paper) (?:reviews|summari[sz]es|discusses|provides|examines|explores)|milestones in the development/;
 const REVIEW_JOURNAL=/curr(?:ent)? opin|expert (?:opin|rev)|nat(?:ure)? rev|annu(?:al)? rev|trends (?:in )?|semin(?:ars)? |drugs today|\breviews?\b/;
 const STRUCT=/\b(?:methods?|patients and methods|design)\s*[:/]/, OWN=/\b(?:we|our|here)\b|\b(?:this|the present|the current) (?:[\w,/-]+ ){0,8}?(?:study|trial|analysis|cohort|series|report|research|survey|work|registry)\b|\bin this\b|\b(?:were|was) (?:\w+ )?(?:included|enrolled|reviewed|analy[sz]ed|identified|recruited|treated|collected|randomi[sz]ed|randomly|assigned|searched)\b|on a analyse|nous avons|ont ete inclus/;
 /* The first sentence that matches and speaks about the paper's own work. */
 function ownSentence(p,rx){
-  const a=String(p.abstract||'').replace(/\s+/g,' ');if(!a)return '';
+  const a=absOf(p);if(!a)return '';
   const struct=STRUCT.test(norm(a));let sec='';
   for(const x of a.split(/(?<=[.!?])\s+(?=[A-Z0-9(])/)){
     const n=norm(x),h=n.match(/(?:^|[.:;] ?)(background(?:\/purpose)?|introduction|objectives?|aims?|purpose|methods?|results?|findings|conclusions?|interpretation|discussion)\s*:/);if(h)sec=h[1];
@@ -315,67 +318,106 @@ function ownSentence(p,rx){
   }
   return '';
 }
-const TRIAL_NAMES=/\b(?:tulip[\s-]?(?:1|2|sc|lte)|muse|iris|lavender|baxhtn|bax24|baxasia|brighthn|brightn|fighthn|fightn|halo|regency|bliss[\w-]*|allegory)\b/g;
+const FUTURE=/\b(?:may|might|could|should|will|must) be (?:examined|explored|confirmed|investigated|evaluated|considered|assessed|validated)|(?:further|future|larger|additional|prospective|more) (?:\w+[ ,-]+){0,4}(?:studies|trials|research|data|investigation)[^.]{0,60}(?:need|warrant|requir|necessary|should|will|may)|(?:are|is) (?:needed|warranted|required|necessary)\b/;
+const TRIAL_NAMES=/\b(?:tulip[\s-]?(?:1|2|sc|lte|ln)|muse|iris|spark|sunflower|lavender|baxhtn|bax24|baxasia|brighthn|brightn|fighthn|fightn|halo|regency|bliss[\w-]*|allegory)\b/g;
 function designOf(p){
   if(p._des)return p._des;
   const t=norm(p.title),b=norm(p.abstract||''),j=norm(p.journal),raw=(p.ptypes||[]).concat(p.ptype?[p.ptype]:[]),types=raw.map(norm);
   const set=(d,q,src)=>{p._des=d;p._dq=q?{q,src}:null;return d;};
   const pt=rx=>raw.find(x=>rx.test(norm(x)));
-  const fRct=pt(/randomi[sz]ed controlled trial|clinical trial, phase|^clinical trial$|controlled clinical trial/),fMeta=pt(/meta-analysis|systematic review/),fRev=pt(/^review$|review-article|editorial|comment|news/);
+  const fRct=pt(/^letter$|editorial|^comment$/)&&!/randomi[sz]|phase|trial/.test(t)?'':pt(/randomi[sz]ed controlled trial|clinical trial, phase|^clinical trial$|controlled clinical trial/),fMeta=pt(/meta-analysis|systematic review/),fRev=pt(/^review$|review-article|editorial|comment|news/);
   const tm=k=>DESIGNS.find(d=>d[0]===k)[2].test(t);
-  if(TITLE_OTHER.test(t)||TITLE_DESIGN.test(t)||pt(/protocol/))return set('other',p.title,'Title');
+  const baseline=/baseline characteristics/.test(t)&&(TRIAL_NAMES.test(t)||/phase (?:[1-4]|i{1,3})/.test(t));TRIAL_NAMES.lastIndex=0;
+  if(baseline)p._design=1;
+  if(baseline||/^more (?:about|on)\b|nejmx/.test(t+' '+norm(p.doi))||TITLE_OTHER.test(t)||TITLE_DESIGN.test(t)||pt(/protocol/))return set('other',p.title,'Title');
   if(tm('meta')||/indirect (?:treatment )?comparison|matching[\s-]adjusted|\bbucher\b|network (?:meta|analysis)|bayesian network/.test(t))return set('meta',p.title,'Title');
   if(fMeta)return set('meta','Publication type: '+fMeta,'PubMed record');
   if(tm('posthoc'))return set('posthoc',p.title,'Title');
   // A cohort that borrows a trial's criteria is still a cohort.
   const cohortT=/\bcohort\b|real[\s-]world|registry|observational|retrospective|emulat/.test(t)&&!/randomi[sz]ed/.test(t);
-  const named=new Set(t.match(TRIAL_NAMES)||[]).size,fromTrial=fRct||named||/phase (?:[1-4]|i{1,3})\b/.test(t)||new Set(b.match(TRIAL_NAMES)||[]).size;
+  const named=new Set(t.match(TRIAL_NAMES)||[]).size,fromTrial=fRct||named||/phase (?:[1-4]|i{1,3})[ab]?\b|\btulip\b/.test(t)||/\btulip\b/.test(b)||new Set(b.match(TRIAL_NAMES)||[]).size;
   // Later papers from a trial: patient-reported outcomes, biomarkers, subgroups, several trials together.
-  if(!cohortT&&fromTrial&&(/patient[\s-]reported|quality of life|biomarker|subgroup|sub-?study|exploratory|by baseline|according to|\btrials\b|pharmacodynamic|gene signature|proteom|transcriptom/.test(t)||named>1)&&!TITLE_REVIEW.test(t)&&!fRev&&!REVIEW_TEXT.test(b))return set('posthoc',p.title,'Title');
+  if(!cohortT&&fromTrial&&(/patient[\s-]reported|quality of life|biomarker|subgroup|sub-?study|exploratory|by baseline|according to|\btrials\b|pharmacodynamic|signatures?\b|proteom|protein|metabolom|metabolit|transcriptom|gene expression|mediators|leukocyte|serolog|hematologic param|haematologic param|laboratory|markers?\b|sub-?analys|attainment|discriminat|responders|definition|exposure[\s-]response|population pharmacokinetic|model(?:l)?ing|(?:dose|dosage) (?:regimen )?selection|optimal dosage/.test(t)||named>1)&&!TITLE_REVIEW.test(t)&&!fRev&&!REVIEW_TEXT.test(b))return set('posthoc',p.title,'Title');
+  const ts=t.slice(t.lastIndexOf(': ')+1).trim();
+  if(!/post[\s-]?hoc|pooled|secondary|sub-?group|\btrials\b|protocol/.test(t)&&/^(?:an? |the )?[^:]*(?:randomi[sz]ed|double[\s-]blind|placebo[\s-]controlled)[^:]*\b(?:trial|study)(?: \([^)]*\))?\.?$/.test(/^(?:an? )/.test(ts)?ts:/ in an? (randomi[sz]ed|double)/.test(t)?t.slice(t.search(/ in an? (?:randomi[sz]ed|double)/)+4):''))return set('rct',p.title,'Title');
   const rev=!fRct&&(fRev||TITLE_REVIEW.test(t)||REVIEW_JOURNAL.test(j)||REVIEW_TEXT.test(b));
+  // Dose, exposure and QT models re-use trial data.
+  if(!fRev&&!TITLE_REVIEW.test(t)&&/population pharmacokinetic|exposure[\s-]response|concentration[^a-z]{1,3}qtc|pharmacometric|pharmacokinetic(?:[\/-]pharmacodynamic)? model|qtc? interval/.test(t))return set('posthoc',p.title,'Title');
   if(cohortT&&!fRct&&!rev)return set('rwe',p.title,'Title');
-  if(!rev&&/randomi[sz]ed (?!(?:controlled |clinical )*trials\b)|double[\s-]blind|placebo[\s-]controlled|(?:vs\.?|versus|or) placebo|phase (?:[1-4]|i{1,3})[ab]?\b|\btulip[\s-]?(?:1|2|sc|lte)\b|\b(?:baxhtn|bax24|baxasia|brightn|fightn)\b/.test(t)){
+  if(!rev&&/randomi[sz]ed[, ]+(?!(?:controlled |clinical )*trials\b)|(?:pharmacokinetic|safety|tolerability)[^.]* in (?:\w+ )?healthy (?:\w+ )?(?:volunteers|subjects|participants|adults)|double[\s-]blind|placebo[\s-]controlled|(?:vs\.?|versus|or) placebo|phase (?:[1-4]|i{1,3})[ab]?\b|\btulip[\s-]?(?:1|2|sc|lte)\b|\b(?:baxhtn|bax24|baxasia|brightn|fightn)\b/.test(t)){
     const ph=!fRct&&ownSentence(p,/post[\s-]?hoc|pooled (?:data|analys)|data (?:were|was) pooled/);return ph?set('posthoc',ph,'Abstract'):set('rct',p.title,'Title');}
-  if(tm('case'))return set('case',p.title,'Title');
-  if(tm('rwe'))return set('rwe',p.title,'Title');
+  if(tm('case')&&!(/portrait/.test(t)))return set('case',p.title,'Title');
+  const ownPts=()=>/\b\d+ patients\b/.test(t)||ownSentence(p,/patients (?:[\w-]+ ){0,4}(?:were|was) |we (?:\w+ )?(?:included|analy[sz]ed|studied|treated|reviewed)|study included/);
+  if((tm('rwe')||/real[\s-]life/.test(t))&&/^position (?:on|paper|statement)/.test(t))return set('other','','');
+  if(tm('rwe')&&!((fRev||REVIEW_TEXT.test(b)||/revisiting/.test(t))&&!ownPts()))return set('rwe',p.title,'Title');
+  if(/pharmacovigilance|\bfaers\b|disproportionality|adverse event report|eudravigilance|propensity|(?:cent(?:er|re)|hospital|monocentric) experience|experience of (?:\w+ )?cent|real[\s-]life|vida real|vie reelle|clinica real|echten welt|retrospektiv|analisis descriptivo|descriptive analysis|\bazahar\b/.test(t)&&!TITLE_OTHER.test(t)&&!(fRev&&!ownPts()))return set('rwe',p.title,'Title');
   if(/case rep/.test(j))return set('case',p.journal,'Journal name');
   if(fRct){const ph=ownSentence(p,/post[\s-]?hoc|pooled (?:data|analys)|secondary analys|subgroup analys/);return ph?set('posthoc',ph,'Abstract'):set('rct','Publication type: '+fRct,'PubMed record');}
   if(pt(/case reports?/))return set('case','Publication type: '+pt(/case reports?/),'PubMed record');
   if(rev){
     // "…and review of the literature" in a title can still head a series of the authors' own patients.
     if(!fRev&&!REVIEW_JOURNAL.test(j)&&!REVIEW_TEXT.test(b)){const o=ownSentence(p,/(?:this|our|we)\b[^.]{0,80}(?:observational|retrospective|multicent|cohort|case series)[^.]{0,60}/);if(o)return set(/case series/.test(norm(o))?'case':'rwe',o,'Abstract');}
-    const s=/pubmed|medline|embase|cochrane|scopus|web of science/.test(b)&&ownSentence(p,/meta[\s-]?analys|systematic review/);
+    const s=/pubmed|medline|embase|cochrane|scopus|web of science/.test(b)&&ownSentence(p,/(?:conducted|performed|carried out|undertook|is|was|present|report)(?: \w+){0,4} (?:network |bayesian |updated |comprehensive )?(?:meta[\s-]?analys|systematic (?:review|literature))|(?:systematic (?:review|search|literature)|meta[\s-]?analys)[^.]{0,70}(?:was|were) (?:\w+ )?(?:conducted|performed|carried out)|prisma/);
     return s?set('meta',s,'Abstract'):set('other',fRev?'Publication type: '+fRev:'',fRev?'PubMed record':'');
   }
-  let s=ownSentence(p,/meta[\s-]?analys|systematic (?:review|literature)/);if(s)return set('meta',s,'Abstract');
+  let s=ownSentence(p,/meta[\s-]?analys|systematic (?:review|literature)/);if(s&&!/single-cell|sequencing|transcriptom|gene expression|genom/.test(norm(s)))return set('meta',s,'Abstract');
   s=ownSentence(p,/post[\s-]?hoc|pooled (?:data|analys)|secondary analys|exploratory analys|subgroup analys/);if(s)return set('posthoc',s,'Abstract');
   const names=new Set(b.match(TRIAL_NAMES)||[]).size;
-  s=names<2&&ownSentence(p,/randomly (?:assigned|allocated)|(?:were|was) (?:then )?randomi[sz]ed|underwent randomi[sz]ation|(?:randomi[sz]ed|double[\s-]blind|placebo[\s-]controlled|phase (?:[1-4]|i{1,3}|iv)[ab]?\b)[^.]{0,90}(?:trial|study)/);if(s)return set('rct',s,'Abstract');
+  s=names<2&&ownSentence(p,/randomly (?:assigned|allocated)|(?:were|was) (?:then )?randomi[sz]ed|underwent randomi[sz]ation|(?:randomi[sz]ed|double[\s-]blind|placebo[\s-]controlled|phase (?:[1-4]|i{1,3}|iv)[ab]?\b)[^.]{0,90}(?:trial|study)/);if(s&&!FUTURE.test(s))return set('rct',s,'Abstract');
   s=ownSentence(p,/we (?:report|describe) (?:on )?(?:a|an|one|two|three|four|five|six|\d+) (?:\w+ ){0,3}(?:patients?|cases?|wom[ae]n|m[ae]n|girl|boy)|\bcase series\b|(?:a|an) \d+[\s-]year[\s-]old/)||(/\ban? \d+[\s-]year[\s-]old (?:\w+ ){0,2}(?:woman|man|patient|female|male|girl|boy)/.test(b)?sentenceAt(p.abstract,b.search(/\ban? \d+[\s-]year[\s-]old/)):'');if(s)return set('case',s,'Abstract');
-  s=ownSentence(p,/real[\s-]world|registry|observational|retrospective|retrospectiv|prospective cohort|\bcohort|cohorte|multicent|medical records|chart review|routine (?:care|practice)|claims/);if(s)return set('rwe',s,'Abstract');
+  s=ownSentence(p,/real[\s-](?:world|life)|registry|observational|retrospective|retrospectiv|prospective cohort|prospective (?:[\w-]+ )?study|\bcohort|cohorte|multicent|we treated \w+ patients|medical records|chart review|routine (?:care|practice)|claims/);if(s)return set('rwe',s,'Abstract');
   if(pt(/observational study|multicenter study/))return set('rwe','Publication type: '+pt(/observational study|multicenter study/),'PubMed record');
+  if(!fRev&&!TITLE_REVIEW.test(t)&&/anifrolumab|baxdrostat/.test(t)&&/\bsuccessful(?:ly)?\b|\bfirst reported use\b|\brapid (?:clinical )?(?:response|resolution|improvement|efficacy)\b|\bsustained remission\b|anifrolumab[\s-]induced|induced by (?:intravenous |subcutaneous )?anifrolumab(?=[:.?,]|$)|\bresponding to\b|erfolgreich|\bun cas de\b|\ben un paciente\b|fallserie|serie de casos|\bin a de novo\b/.test(t))return set('case',p.title,'Title');
   return set('other','','');
 }
 
 /* ---------- patients reported ----------
    The first sample size stated in the title, else in the abstract. */
 function patientsOf(p){
+  /* The size of the whole study, only when the title or one sentence states it plainly.
+     One arm of a study, two groups side by side, or a planned number give no figure at all. */
   if(p._n!==undefined)return p._n;
-  let n=null;p._nq=null;
-  {
-    const W={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,
-      thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50};
-    const rx=/\b(\d{1,3}(?:,\d{3})+|\d{1,5}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty)\s+(?:consecutive\s+|adult\s+|female\s+|eligible\s+)?(?:patients|patientes|participants|subjects|adults|individuals|women|children|cases)\b|\bn\s*=\s*(\d{1,5})\b/i;
-    for(const src of [p.title,p.abstract]){
-      const m=rx.exec(norm(src));
-      if(m){const v=m[1]||m[2],nv=W[v]||parseInt(v.replace(/,/g,''),10);
-        if(n===null||nv===n){n=nv;p._nq={q:src===p.title?p.title:sentenceAt(src,m.index),src:src===p.title?'Title':'Abstract',ok:true};}break;}
+  p._nq=null;p._n=null;
+  const U={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19},
+    T={twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
+  const d=designOf(p),W='(?:'+Object.keys(T).join('|')+')(?:[\\s-](?:one|two|three|four|five|six|seven|eight|nine))?|'+Object.keys(U).reverse().join('|');
+  const NUM='(\\d{1,3}(?:(?:'+(d==='meta'?', ?| ':',| ')+')\\d{3})+|\\d{1,6}|'+W+')',WHO='(?:patients?|patientes|pacientes|participants|subjects|adults|adolescents|individuals|volunteers|women|men|children'+(d==='case'?'|cases?':'')+')',MID='(?:(?!(?:in|of|with|from|and|or|to|at|for|en|de|con|a|by|vs|years?|weeks?|months?|days?|mg|meses|semanas|centers?|centres?)\\b)[a-z][\\w/-]*,? ){0,4}?';
+  const val=x=>{x=x.trim();if(/^\d/.test(x))return +x.replace(/[, ]/g,'');const [t,u]=x.split(/[\s-]/);return (T[t]||U[t]||0)+(u?U[u]:0);};
+  const all=(t,g)=>[...t.matchAll(new RegExp('(?<![\\w.,/%-]|[a-z] ?= ?)'+NUM+'(?:[\\s-]|\\s)'+(g||MID)+WHO+'\\b','g'))].map(m=>({v:val(m[1]),i:m.index,e:m.index+m[0].length}));
+  const done=(n,q,src)=>{if(n<1||n>200000)return null;p._nq={q:String(q).trim().slice(0,700),src};return p._n=n;};
+  const t=norm(p.title);
+  const one=t.match(/\b(two|three|four|five|six|2|3|4|5|6)[\s-](?:case\b(?! (?:arm|control))|cases\b|case reports)/)||t.match(/\b(\d{1,3})[\s-]case series/);
+  if(d==='case'&&one)return done(val(one[1]),p.title,'Title');
+  if(d!=='meta'){const v=all(t).filter(x=>!/year|week|month|center|centre/.test(t.slice(x.i,x.e)));if(v.length===1)return done(v[0].v,p.title,'Title');}
+  if(d==='case'&&/case report(?!s)|\ba case of|\bin a (?:\w+ )?(?:woman|man|patient)|chez une patiente|chez un patient|en un paciente/.test(t)){done(1,p.title,'Title (case report)');p._nq.ok=true;return 1;}
+  const VERB='(?:underwent|randomi[sz]ed|(?:was|were|have been|had been) (?:\\w+ )?(?:randomi[sz]ed|randomly|enrolled|included|recruited|assigned|analy[sz]ed|identified|evaluated|assessed|reviewed|treated|studied|followed)|enrolled|included|received|commenced|initiated|participated)';
+  const LEAD='(?:total of|overall,?|of the|out of the|randomi[sz]ed|enrolled|enrolling|included|includes|including|recruited|comprising|comprised|involving|involved|study of|series of|series describes|records of|cohort of|data (?:of|from)|analy[sz]ed|identified|evaluated|reviewed|treated|describe|report|present|presents|with a total of|of)';
+  let best=null;
+  absOf(p).split(/(?<=[.!?])\s+(?=[A-Z0-9(])|(?<=[a-z][.])(?=[A-Z][a-z]+[A-Z ])/).forEach((x,k)=>{
+    const n=norm(x);if(FUTURE.test(n)||/\b(?:aims? to|will (?:be|enrol)|plan(?:s|ned)|expected|estimated|target sample|previous(?:ly)?|healthy (?:controls?|donors?)|subset of|median number|only trial|one trial|single trial|1 rct|screened)\b/.test(n)&&!/total of/.test(n))return;
+    if(d==='meta'){
+      const v=all(n,'(?:[\\w-]+ ){0,2}?').filter(y=>y.v>=20),cap=[...n.matchAll(/\bn ?= ?(\d[\d, ]*\d)/g)].map(m=>+m[1].replace(/[, ]/g,''));
+      if(!/(?:trials?|rcts?|studies|reports?)\b/.test(n)||!/includ|compris|involv|enrol|total|identified|analy[sz]ed|yield|evaluat|met (?:the )?inclusion/.test(n))return;
+      const c=v.length?v:cap.length===1?[{v:cap[0]}]:[];if(!c.length||c.some(y=>y.v>c[0].v))return;
+      const sc=(/includ|total|compris/.test(n)?2:1);if(!best||sc>best.sc)best={v:c[0].v,sc,x};return;
     }
-  }
-  if(n===null&&designOf(p)==='case'&&/case report|\ba case of|\bin a (?:woman|man|patient)|chez une patiente|chez un patient/.test(norm(p.title))){n=1;p._nq={q:p.title,src:'Title (case report)',ok:true};}
-  if(n!==null&&(n<1||n>200000)){n=null;p._nq=null;}
-  p._n=n;
-  return n;
+    const v=all(n);if(!v.length)return;const f=v[0],pre=n.slice(Math.max(0,f.i-40),f.i),post=n.slice(f.e).replace(/\s*\([^)]*\)/g,'').slice(0,140);
+    const total=/(?:total of|overall,?|out of(?: the)?|^(?:results?: |methods?: )?of(?: the)?|among the)\s*$/.test(pre),verb=new RegExp('^(?:[^.;]|\\.\\d){0,110}?\\b'+VERB+'\\b').test(post),lead=new RegExp('\\b'+LEAD+'(?: the)? *$').test(pre)||(d==='rwe'&&/\b(?:study|cohort|retrospective|registry)\b/.test(n)&&!/%/.test(n)&&/\bin $/.test(pre))||new RegExp('\\b(?:randomi[sz]ed|enrolled) ').test(n.slice(f.i,f.e));
+    if(/[\d%\])]\s*of(?: the)?\s*$/.test(pre))return;
+    if(!total&&!verb&&!lead)return;
+    // a second group of similar standing means the sentence describes arms, not the study
+    const rest=n.slice(f.e),two=v.slice(1).some(y=>y.v>f.v)||/\band (?:\d[\d,]*|\w+teen|\w+ty) (?:\([^)]*\) )?(?:were|was|in|had|with|received|unvaccinated|patients|controls?)\b/.test(rest);
+    if(two&&!/(?:total of|among the|(?:^|: ?)of(?: the)?)\s*$/.test(pre)&&!/\bof (?:whom|these|which)\b/.test(rest))return;
+    if(/^\s*(?:who )?(?:completed|withdrew|discontinued|achieved|experienced|responded|had|died|in (?:the )?(?:anifrolumab|baxdrostat|placebo|control))\b/.test(rest)&&!total)return;
+    if(/\b(?:arm|group|subgroup)\b/.test(n.slice(f.i,f.e+70))&&!total&&!/random/.test(n.slice(f.e,f.e+30)))return;
+    if((d==='rct'||d==='posthoc')&&f.v<6)return;
+    if(d==='posthoc'&&/\bin the \w+ (?:study|trial)\b/.test(n))return;
+    if(d==='case'&&f.v>60)return;
+    const sc=(total?2:0)+(/random|enrol|includ|recruit/.test(n.slice(Math.max(0,f.i-40),f.e+60))?2:0)+(verb||lead?1:0)-(k===0?1:0);
+    if(!best||sc>best.sc)best={v:f.v,sc,x};
+  });
+  if(best&&best.sc>=1)return done(best.v,best.x,'Abstract');
+  return null;
 }
 
 /* ---------- US label ----------
@@ -425,10 +467,13 @@ function sectorOf(p){
 
 /* ---------- trial name ----------
    Shown only for a trial report whose title, or registration line, carries one name. */
-const TRIALS=[/\bTULIP[\s-]?(?:1|2|SC|LTE)\b/i,/\bMUSE\b/,/\bIRIS\b/,/\bLAVENDER\b/,/\bDAISY\b/,/\bJASMINE\b/,/\bBaxHTN\b/i,/\bBax24\b/i,/\bBaxAsia\b/i,/\bBrigHTN\b/i,/\bFigHTN(?:-CKD)?\b/i,/\bHALO\b/,/\bBaxDuo[\w-]*/i];
+const TRIALS=[/\bTULIP[\s-]?(?:1|2|SC|LTE|LN)\b/i,/\bMUSE\b/,/\bIRIS\b/,/\bLAVENDER\b/,/\bDAISY\b/,/\bJASMINE\b/,/\bBaxHTN\b/i,/\bBax24\b/i,/\bBaxAsia\b/i,/\bBrigHTN\b/i,/\bFigHTN(?:-CKD)?\b/i,/\bHALO\b/,/\bSPARK\b/,/\bSUNFLOWER\b/,/\bBaxDuo[\w-]*/i];
 const NCT={NCT06034743:'BaxHTN',NCT06168409:'Bax24',NCT06344104:'BaxAsia',NCT05432167:'FigHTN',NCT02446899:'TULIP-2',NCT04877691:'TULIP-SC'};
-const BY_DOI={'10.1681/asn.0000000849':'FigHTN'};       // abstract and title carry no name; checked by hand
-function trialName(p){
+const BY_DOI={'10.1681/asn.0000000849':'FigHTN','10.1002/art.70041':'TULIP-SC'};       // abstract and title carry no name; checked by hand
+const CANON=Object.fromEntries(['BaxHTN','Bax24','BaxAsia','BrigHTN','FigHTN','TULIP-1','TULIP-2','TULIP-SC','TULIP-LTE','TULIP-LN','MUSE','IRIS','LAVENDER','DAISY','JASMINE','HALO','SPARK','SUNFLOWER'].map(n=>[n.toLowerCase(),n]));
+const canon=n=>{const k=String(n||'').replace(/^tulip[\s-]?/i,'tulip-').toLowerCase();return CANON[k]||n;};
+function trialName(p){return canon(trialNameRaw(p));}
+function trialNameRaw(p){
   const d=designOf(p);if(d!=='rct')return '';
   const k=BY_DOI[(p.doi||'').toLowerCase()];if(k)return k;
   const find=t=>[...new Set(TRIALS.map(r=>(String(t||'').match(r)||[])[0]).filter(Boolean))];
@@ -445,6 +490,9 @@ function phaseOf(p){
   if(!m)return '';
   return 'Phase '+({i:1,ii:2,iii:3,iv:4}[m[1].toLowerCase()]||m[1])+(m[2]||'').toLowerCase();
 }
+const CODE=/^\|?\s*(?:(?:[Aa]bstract|PAPER)\s+[A-Z]{0,3}\d+|(?:OP|POS|ABS?|Abs|SAT|THU|FRI|SUN|WED|PO|PS|OR|LBA|LBO|LBP|LB|WCN|TH|MP|FR|SA|SU|PV|EP|OA|OC|CO|Co|PT|BI|CT|EE|O|P|S)[\s.:-]*\d[\d:.-]*(?:\s\(P\d+\))?|ERA\d+-[A-Z]+-\d+|\d{2}-[A-Z]-\d+(?:-[A-Z]+)?|(?!(?:19|20)\d\d\b)\d{1,5}(?=\s+[A-Z|])|\d{3,4}(?=\s+-\s))\s*[|:.-]?\s+(?=\S)/;
+const CONGRESS=/suppl|10\.1097\/01\.hjh|jendso\/bva[a-z]\d+\.\d|-eular\.|-el\.\d|lupus21century|-sswc\.|\.eular/i;
+const kindOf=p=>p.kind==='abstract'||p.kind==='preprint'?p.kind:((CODE.test(p.title)||/^\s*\|/.test(p.title))&&!p.pmid)||CONGRESS.test(p.doi||'')||/poster|plenary|oral presentation|abstracts?$/i.test(p.journal||'')||(p.pmid?false:/^10\.1681\/asn\.20\d\d[a-z0-9]{6,}$/i.test(p.doi||''))?'abstract':'';
 function sourceKind(p){
   return p.kind==='abstract'?'Congress abstract':p.kind==='preprint'?'Preprint':'Peer-reviewed';
 }
@@ -476,15 +524,22 @@ function keyToTime(k){
 
 /* ---------- storage ---------- */
 function load(){
+  // Libraries read before 30 December 2026 can hold the DOI of a cited paper instead of the paper's own.
+  // They are removed and read again; saved studies are found again by title.
+  try{const old=['radar:papers','radar:bax:papers'].flatMap(k=>JSON.parse(localStorage.getItem(k)||'[]')||[]);
+    if(old.length&&prefs.saved.length){const keys=new Set(prefs.saved);prefs.again=(prefs.again||[]).concat(old.filter(p=>keys.has(fp(p))).map(p=>p.title));prefs.saved=[];savePrefs();}
+  }catch(e){}
+  ['radar:papers','radar:meta','radar:bax:papers','radar:bax:meta'].forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});
   MED_ORDER.forEach(m=>{const L=LIB[m],S=MEDS[m].store;
     try{L.papers=JSON.parse(localStorage.getItem(S.papers)||'[]')||[];}catch(e){L.papers=[];}
     try{L.meta=JSON.parse(localStorage.getItem(S.meta)||'{}')||{};}catch(e){L.meta={};}
     L.papers.forEach(p=>{clearCache(p);p._m=m;if(!p.sources)p.sources=[];});});
 }
+const clip=(a,len)=>a.length<=len?a:a.slice(0,len-900).replace(/\s\S*$/,'')+' […] '+a.slice(-900).replace(/^\S*\s/,'');
 function save(m){
   const L=LIB[m],S=MEDS[m].store;
-  const pack=len=>JSON.stringify(L.papers.map(p=>{const c={};for(const k in p)if(k[0]!=='_')c[k]=p[k];c.abstract=(c.abstract||'').slice(0,len);return c;}));
-  for(const len of [2600,1500,900]){
+  const pack=len=>JSON.stringify(L.papers.map(p=>{const c={};for(const k in p)if(k[0]!=='_')c[k]=p[k];c.abstract=clip(c.abstract||'',len);return c;}));
+  for(const len of [4200,2600,1700]){
     try{localStorage.setItem(S.papers,pack(len));localStorage.setItem(S.meta,JSON.stringify(L.meta));L.full=false;return;}catch(e){L.full=true;}
   }
 }
@@ -513,7 +568,7 @@ function parsePubmed(xml){
       const y=gg('Year');date=y?[y,gg('Month'),gg('Day')].filter(Boolean).join(' '):gg('MedlineDate');
     }
     let doi='',pmcid='';
-    a.querySelectorAll('ArticleIdList > ArticleId').forEach(x=>{
+    a.querySelectorAll('PubmedData > ArticleIdList > ArticleId').forEach(x=>{
       const t=x.getAttribute('IdType');
       if(t==='doi')doi=x.textContent.trim();
       if(t==='pmc')pmcid=x.textContent.trim();
@@ -563,7 +618,7 @@ function mapEpmc(x){
   const types=(((x.pubTypeList||{}).pubType)||[]);
   const isPre=x.source==='PPR';
   const au=String(x.authorString||'').replace(/\.$/,'').split(/,\s*/).map(s=>s.trim()).filter(Boolean);
-  return {au:au.slice(0,3),nau:au.length,
+  return {au:au.slice(0,3),nau:au.length,epmc:x.source&&x.id?x.source+'/'+x.id:'',
     pmid:x.pmid||'',doi:x.doi||'',pmcid:x.pmcid||'',
     inpmc:x.inEPMC==='Y'?1:0,
     oa:(x.isOpenAccess==='Y'||x.inEPMC==='Y')?1:0,
@@ -604,7 +659,7 @@ function mapCross(x){
   const dp=((x.published||{})['date-parts']||[])[0]||((x.created||{})['date-parts']||[])[0]||[];
   const au=(x.author||[]).map(a=>a.family?a.family+(a.given?' '+a.given.split(/[\s.-]+/).filter(Boolean).map(s=>s[0]).join(''):''):(a.name||'')).filter(Boolean);
   return {au:au.slice(0,3),nau:au.length,pmid:'',doi:x.DOI||'',title:textOf((x.title||[])[0])||'[No title]',
-    journal:(x['container-title']||[])[0]||'',date:dp.join('-'),
+    journal:textOf((x['container-title']||[])[0]||''),date:dp.join('-'),
     kind:x.type==='posted-content'?'preprint':'',
     abstract:textOf(x.abstract),src:'Crossref'};
 }
@@ -689,24 +744,28 @@ async function srcAcr(M,report){
 const fp=p=>p.doi?'d:'+p.doi.toLowerCase()
   :(p.pmid?'p:'+p.pmid:(p.acrId?'a:'+p.acrId:'t:'+(p.title||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,80)));
 
+const titleKey=t=>{const k=norm(t).replace(/[^a-z0-9]/g,'');return k.length>=40?k:'';};
 function merge(m,recs,runTs){
   const papers=LIB[m].papers,idx=new Map();
   papers.forEach(p=>{
     idx.set(fp(p),p);
     if(p.pmid)idx.set('p:'+p.pmid,p);
     if(p.doi)idx.set('d:'+p.doi.toLowerCase(),p);
+    const tk=titleKey(p.title);if(tk&&!idx.has('n:'+tk))idx.set('n:'+tk,p);
   });
   let added=0;
   recs.forEach(it=>{
-    const ex=idx.get(fp(it))||(it.pmid&&idx.get('p:'+it.pmid))||(it.doi&&idx.get('d:'+it.doi.toLowerCase()));
+    const tk=titleKey(it.title),twin=tk&&idx.get('n:'+tk);
+    const ex=idx.get(fp(it))||(twin&&(!twin.doi||!it.doi)&&(!twin.pmid||!it.pmid||twin.pmid===it.pmid)?twin:null)||(it.pmid&&idx.get('p:'+it.pmid))||(it.doi&&idx.get('d:'+it.doi.toLowerCase()));
     if(ex){
       if(!ex.sources.includes(it.src))ex.sources.push(it.src);
       if((!ex.abstract||ex.abstract.length<60)&&it.abstract){ex.abstract=it.abstract;clearCache(ex);}
-      ['pmid','doi','pmcid','freeUrl','url','ptype','acrId'].forEach(f=>{if(!ex[f]&&it[f])ex[f]=it[f];});
+      ['pmid','doi','pmcid','freeUrl','url','ptype','acrId','epmc'].forEach(f=>{if(!ex[f]&&it[f])ex[f]=it[f];});
       if(it.ptypes&&it.ptypes.length){ex.ptypes=[...new Set((ex.ptypes||[]).concat(it.ptypes))];clearCache(ex);}
       if(it.updates&&it.updates.length)ex.updates=[...new Set((ex.updates||[]).concat(it.updates))];
       if((!ex.journal)&&it.journal)ex.journal=it.journal;
       if(!(ex.au&&ex.au.length)&&it.au&&it.au.length){ex.au=it.au;ex.nau=it.nau;}
+      if(it.kind===''&&it.title&&ex.title&&ex.title===ex.title.toUpperCase()&&it.title!==it.title.toUpperCase()){ex.title=it.title;clearCache(ex);}
       if(it.oa)ex.oa=1;
       if(it.inpmc)ex.inpmc=1;
       if(ex.kind==='preprint'&&!it.kind)ex.kind='';   // a journal version supersedes the preprint
@@ -719,6 +778,7 @@ function merge(m,recs,runTs){
     idx.set(fp(rec),rec);
     if(rec.pmid)idx.set('p:'+rec.pmid,rec);
     if(rec.doi)idx.set('d:'+rec.doi.toLowerCase(),rec);
+    if(tk&&!idx.has('n:'+tk))idx.set('n:'+tk,rec);
     added++;
   });
   return added;
@@ -768,6 +828,7 @@ async function runSearch(mode,first){
   searching=false;onDone();
 }
 
+const VERSION='2';
 /* =====================================================================
    INTERFACE
    ===================================================================== */
@@ -802,7 +863,7 @@ function fmtWhen(t){const d=new Date(t),n=new Date(),hm=String(d.getHours()).pad
   if(d.toDateString()===n.toDateString())return 'today at '+hm;
   if(d.toDateString()===new Date(n.getTime()-DAY).toDateString())return 'yesterday at '+hm;
   return d.getDate()+' '+MNAME[d.getMonth()+1]+' at '+hm;}
-const linkOf=p=>p.url||(p.pmid?'https://pubmed.ncbi.nlm.nih.gov/'+p.pmid+'/':(p.doi?'https://doi.org/'+p.doi:'#'));
+const linkOf=p=>p.url||(p.pmid?'https://pubmed.ncbi.nlm.nih.gov/'+p.pmid+'/':p.doi?'https://doi.org/'+p.doi:p.pmcid?'https://pmc.ncbi.nlm.nih.gov/articles/'+p.pmcid+'/':p.epmc?'https://europepmc.org/article/'+p.epmc:'https://europepmc.org/search?query='+encodeURIComponent('"'+p.title+'"'));
 const freeLinkOf=p=>p.pmcid?'https://pmc.ncbi.nlm.nih.gov/articles/'+p.pmcid+'/':(p.freeUrl||'');
 const venue=p=>(p.journal||(p.kind==='preprint'?'Preprint':'')).replace(/\.$/,'');
 const isNew=p=>{const k=dkey(p);return !!k&&k>=cutoff('90');};
@@ -817,42 +878,65 @@ const WEIGHT={rct:3,meta:3,posthoc:2,rwe:2,case:1,other:1};
 const nOf=p=>designOf(p)==='other'?null:patientsOf(p);
 const pts=n=>fmtN(n)+(n===1?' patient':' patients');
 // "Randomised" is written only when the record says so.
-const typeName=p=>{const d=designOf(p);return d==='other'&&TITLE_DESIGN.test(norm(p.title))?'Trial design':d==='rct'&&!/randomi[sz]|double[\s-]blind/i.test(p.title+' '+(p.abstract||'')+' '+(p.ptypes||[]).join(' '))?'Clinical trial':TYPE[d];};
+const typeName=p=>{const d=designOf(p);if(d==='other'&&isDesign(p))return 'Trial design';if(d!=='rct')return TYPE[d];
+  const t=norm(p.title),yes=/randomi[sz]|double[\s-]blind/.test(t)||(!/open[\s-]label/.test(t)&&(/randomi/i.test((p.ptypes||[]).join(' '))||!!ownSentence(p,/randomi[sz]|randomly|double[\s-]blind/)));return yes?TYPE.rct:'Clinical trial';};
 const typeLine=p=>{const n=nOf(p),ph=phaseOf(p);return (ph?ph+' trial':typeName(p))+(n!=null?', '+pts(n):'');};
 const tLab=(m,t)=>MEDS[m].names[t]||t;
 // On the radar the study type is already named, so its repeat at the end of a title is left off. The study page shows the title in full.
+/* A title as a reader expects it: no congress programme number, no shouting capitals, no closing full stop. The words stay the same. */
+const NAMES=['TULIP','SLE','CKD','IFN','IFNAR1','BICLA','SLEDAI','CLASI','LLDAS','DORIS','EULAR','ACR','RCT','QTc','BP','UACR','eGFR','SGLT2','DNA','RNA','mRNA','COVID-19','UK','USA','EU','PK','PD','HTN','SSc','ANCA','MHC','CYP11B2','Japanese','Japan','Asia','Asian','Chinese','China','European','Europe','American','Korean','African','Egyptian','Spanish','Italian','French','German','Sjogren','Cushing'];
+const NAME_RX=new RegExp('\\b('+NAMES.concat(Object.values(CANON)).map(x=>x.replace(/[-]/g,'[- ]?')).join('|')+')\\b','gi'),NAME_OF=Object.fromEntries(NAMES.map(x=>[x.toLowerCase(),x]));
+function titleOf(p){
+  if(p._dt)return p._dt;
+  let t=String(p.title||'').replace(/\s*\.$/,'').replace(/^\s*\|\s*/,'').trim();
+  if(kindOf(p)==='abstract')t=t.replace(CODE,'');
+  const L=t.replace(/[^A-Za-z]/g,'');
+  const caps=L.replace(/[^A-Z]/g,'').length/(L.length||1);
+  if(L.length>20&&(caps>.8||(caps<.025&&kindOf(p)==='abstract'))){
+    t=t.toLowerCase().replace(/(^|[:.?!]\s+)([a-z])/g,(m,a,b)=>a+b.toUpperCase()).replace(NAME_RX,x=>NAME_OF[x.toLowerCase()]||canon(x)).replace(/\b(phase|type|class) (i{1,3}|iv)([ab]?)\b/gi,(m,a,b,c)=>a+' '+b.toUpperCase()+c).replace(/\bsaphnelo\b/g,'Saphnelo').replace(/\bbaxfendy\b/g,'Baxfendy');
+  }
+  return p._dt=t;
+}
 const TYPE_ONLY=/^(?:an?|the|updated|systematic|scoping|narrative|review|and|network|meta-?|analys[ie]s|of|from|in|randomi[sz]ed|controlled|clinical|trials?|study|studies|multicent(?:er|re|ric)|multinational|international|nationwide|single-?|cent(?:er|re)|retrospective|prospective|observational|cohort|phase|[1-4][ab]?|i{1,3}|double-?|blind(?:ed)?|placebo-?|open-?|label|case|reports?|series|real-?|world|with|meta-analys[ie]s|double-blind|placebo-controlled|open-label|real-world|single-center|single-centre|meta-regression|trial-sequential|analysis)$/i;
-const shortTitle=p=>{const t=p.title.replace(/\s*\.$/,''),i=Math.max(t.lastIndexOf(': '),t.lastIndexOf('. '),t.lastIndexOf(' - '));if(i<24)return t;
+const shortTitle=p=>{const t=titleOf(p),i=Math.max(t.lastIndexOf(': '),t.lastIndexOf('. '),t.lastIndexOf(' - '));if(i<24)return t;
   const w=t.slice(i+1).split(/[\s,()–-]+(?![a-z]*(?:blind|controlled|label|world|analys))|[\s,()]+/).filter(x=>x&&/\w/.test(x));return w.length&&w.every(x=>TYPE_ONLY.test(x))?t.slice(0,i):t;};
-const flags=p=>[TITLE_DESIGN.test(norm(p.title))?'Trial design, no results yet':'',p.kind==='abstract'?'Congress abstract':p.kind==='preprint'?'Preprint, not peer reviewed':''].concat((p.updates||[]).map(u=>UPDATE_LABEL[u])).filter(Boolean);
+const isDesign=p=>{designOf(p);return !!p._design||TITLE_DESIGN.test(norm(p.title));};
+const flags=p=>[/^withdrawn\b/i.test(p.title)?'Withdrawn by the publisher':/^retracted\b/i.test(p.title)?'Retracted':'',isDesign(p)?'Trial design, no results yet':'',kindOf(p)==='abstract'?'Congress abstract':p.kind==='preprint'?'Preprint, not peer reviewed':''].concat((p.updates||[]).map(u=>UPDATE_LABEL[u])).filter(Boolean);
 
 /* ---------- key result: the abstract's own sentence, never rewritten ---------- */
 const AIM=/^(to (evaluate|assess|investigate|describe|determine|explore|examine|report|compare|characteri[sz]e)|we (aimed|sought|evaluated|assessed|investigated|report|describe)|the (aim|objective|purpose)|this (study|review|analysis|article|paper) (aim(s|ed)|evaluate[sd]?|assesse[sd]|describe[sd]?|reviews?|summari[sz]es|discusses)|objectives?\b|background\b|purpose\b|introduction\b)/i;
 const METHOD=/\b(were|was) (randomi[sz]ed|enrolled|included|recruited|assigned|screened|predominantly)\b|\brandomi[sz]ed \d:\d|\b(mean|median) age\b|\bbaseline characteristics\b/i;
 const BACKGROUND=/\b(remains?|is|are) (still )?(limited|scarce|lacking|unknown|unclear|sparse)\b|little is known|\bhas been (approved|shown)\b|\bis (an?|the) (type i interferon|monoclonal|human|fully human)/i;
 const RESULTISH=/\b(improv|reduc|decreas|increas|achiev|respon|remission|resolv|normali[sz]|taper|discontinu|observed|showed|demonstrat|associated|significant|effective|tolerated|adverse|regrowth|clearance|lower|higher)/i;
-const FUND=/^\(?funded by|^funding|clinicaltrials\.gov|^trial registration|^registration/i;
+const FUND=/^\(?funded by|^funding|clinicaltrials\.gov|^trial registration|^registration|^\(?NCT\d+/i;
+const WHOONLY=/^(?:a total of |of (?:the )?|overall,? |between [^,]+, \d{4},? and [^,]+, \d{4},? |in this analysis,? |this analysis included |among (?:the )?|we (?:included|identified|enrolled|recruited) |the (?:full |final )?(?:analysis|cohort|study|sample) (?:included|comprised)|our cohort )?(?:\d[\d,. ]*|\w+teen|\w+ty(?:-\w+)?|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirty-\w+)\+? (?:[\w-]+ ){0,5}?(?:patients|participants|subjects|adults|women|rcts?|trials|studies|reports|cases|individuals|volunteers|publications|records)\b/i;
+const GROUPS=/patients (?:\([^)]*\) )?(?:were|was) (?:in(?:cluded)?|enrolled|randomi[sz]ed|randomly|assigned|identified|recruited)|underwent randomi[sz]ation|completed the (?:trial|study)|^patients (?:entered|received|were)|(?:primary|secondary|key|main) (?:outcomes?|end ?points?)(?: measures?)? (?:was|were|included?) (?:the |change|mean|difference|assessed|defined|proportion|percent)|were (?:searched|collected|assessed|evaluated|measured|obtained|performed|reviewed) (?:using|from|for|at|by|in|with)\b|\b(?:searched|registered) (?:in|on|through)|n ?= ?\d+\)? (?:and|or) placebo/i;
+const EFFECT=/\b(?:improv|reduc|decreas|increas|achiev|respon(?:se|ded)|remission|resolv|normali[sz]|lower|higher|greater|superior|favou?r|associated|significant|effective|tolerated|consistent|did not|no (?:significant|difference|evidence)|similar|comparable)/i;
+const HOWDONE=/\b(?:was|were) (?:defined as|pooled|compared (?:in|between|across|using)|analy[sz]ed (?:using|by|with)|stratified by|calculated)|^this (?:study|review|analysis) (?:employed|used|included)|\bwe developed\b|risk of bias|met (?:the )?inclusion|relevant articles|outcomes? assessed|^the (?:study|trial) was\b|tapered after week|\baffected [^.]* at baseline\b|^response was defined|^baseline (?:mean|median|characteristics)|^despite (?:treatment|numerous|multiple)|neutrali[sz]es the|is (?:intended|indicated|approved) for|classified into|^this (?:[\w-]+ )?(?:study|report|series) (?:evaluates|describes|aims)/i;
+const onlyWho=x=>HOWDONE.test(x)||GROUPS.test(x)&&!/\b(?:95% ?CI|p ?[<=]|versus|vs\.?|significant)/i.test(x)||WHOONLY.test(x)&&!EFFECT.test(x);
+const DEMOG=/median \(range\)|enrolled and completed|\b(?:male|female|White|women)\b[^.]{0,40}\d|\d+% (?:of (?:patients|participants) )?were (?:male|female|women)/;
+const whole=x=>/[.!?%)”"]$/.test(x)&&!x.includes('[…]');
 const splitS=x=>x.replace(/\s+/g,' ').split(/(?<=[.!?])\s+(?=[A-Z0-9(])/).filter(Boolean);
-const HEADS=/^(background|objectives?|methods?|results?|findings|conclusions?|interpretation|purpose|introduction|aims?|case (report|presentation)|discussion|main results?|clinical perspective)\s*:\s*/i;
+const HEADS=/^(background(?:\/purpose)?|objectives?|methods?|results?|findings|conclusions?|interpretation|purpose|introduction|aims?|case (report|presentation)|discussion|main results?|clinical perspective)\s*:\s*/i;
 function keyResult(p){
   if(p._kr!==undefined)return p._kr;
   return p._kr=(()=>{
-    const a=(p.abstract||'').replace(/\s+/g,' ').trim();if(a.length<60)return null;
-    const take=(txt,src)=>{const ss=splitS(txt).filter(x=>!FUND.test(x));let o=ss[0]||'';if(ss[1]&&(o+' '+ss[1]).length<260)o+=' '+ss[1];
+    const a=absOf(p);if(a.length<60)return null;
+    const take=(txt,src)=>{const ss=splitS(txt).filter(x=>!FUND.test(x)&&whole(x)&&!FUTURE.test(norm(x))&&!DEMOG.test(x)&&!onlyWho(x)&&!/^(?:the )?(?:primary|secondary) (?:outcomes?|end ?points?) (?:was|were) (?:the |change)/i.test(x));let o=ss[0]||'';if(ss[1]&&(o+' '+ss[1]).length<260)o+=' '+ss[1];
       if(o.length>340)o=o.slice(0,337).replace(/\s\S*$/,'')+'…';return o.length>25&&!AIM.test(o)?{t:o.trim(),s:src}:null;};
     let m=a.match(/(?:conclusions?(?: and relevance)?|interpretation)\s*:\s*(.+)$/i),r=m&&take(m[1],'the abstract, Conclusions');
     if(r)return r;
     m=a.match(/(?:results?|findings)\s*:\s*(.+?)(?:\s(?:conclusions?|discussion|interpretation)\s*:|$)/i);r=m&&take(m[1],'the abstract, Results');
     if(r&&!METHOD.test(r.t))return r;
     let best=null,bs=0;const ss=splitS(a).map(x=>x.replace(HEADS,'').trim()).filter(x=>x.length>30&&x.length<420);
-    ss.forEach((x,i)=>{if(AIM.test(x)||METHOD.test(x)||BACKGROUND.test(x)||FUND.test(x))return;
+    ss.forEach((x,i)=>{if(AIM.test(x)||METHOD.test(x)||BACKGROUND.test(x)||FUND.test(x)||!whole(x)||FUTURE.test(norm(x))||DEMOG.test(x)||onlyWho(x))return;
       let sc=i/ss.length;if(/\d+(\.\d+)?\s?%|\bp\s?[<=]\s?0?\.\d|\b95% CI\b/i.test(x))sc+=2;if(RESULTISH.test(x))sc+=2;if(sc>bs){bs=sc;best=x;}});
     return bs>=2?{t:best,s:'the abstract'}:null;
   })();
 }
 /* Further rows for the study page. Each value is a sentence of the abstract. */
 function pick(p,rx,need){
-  const kr=keyResult(p),ss=splitS((p.abstract||'').replace(/\s+/g,' ')).map(x=>x.replace(HEADS,'').trim());
+  const kr=keyResult(p),ss=splitS(absOf(p)).map(x=>x.replace(HEADS,'').trim()).filter(whole);
   let best='',bs=-1;
   ss.forEach(x=>{if(!rx.test(x)||AIM.test(x)||FUND.test(x)||x.length>520||(kr&&kr.t.includes(x)))return;const sc=(/\d/.test(x)?2:0)+(RESULTISH.test(x)?1:0);if(need&&sc<need)return;if(sc>bs){bs=sc;best=x;}});
   return best;
@@ -1099,7 +1183,7 @@ function renderEvidence(){
     '<div class="flt"'+(filtersOpen?'':' hidden')+'><label>Topic<select id="ft"><option value="">All topics</option>'+topicsWith().map(([t,c])=>'<option value="'+esc(t)+'"'+(t===view.topic?' selected':'')+'>'+esc(tLab(view.med,t))+' ('+c+')</option>').join('')+'</select></label>'+
     '<label>Show<select id="fs">'+SHOW.map(([v,l])=>'<option value="'+v+'"'+(v===view.show?' selected':'')+'>'+l+'</option>').join('')+'</select></label></div>'+
     '<div id="list">'+listHTML()+'</div>'+
-    '<footer class="srcs"><p><b>Sources.</b> '+sourcesHTML(view.med)+' Duplicates are merged.</p><p id="chk">'+checkLine()+'</p><p><button class="ln" data-a="csv">Download this list as a spreadsheet</button><button class="ln" data-a="checkfile">Download the check file</button></p><p>Study type, patient number and topic are read automatically from each title and abstract. Open the paper before you cite it.</p></footer></main>';
+    '<footer class="srcs"><p><b>Sources.</b> '+sourcesHTML(view.med)+' Duplicates are merged.</p><p id="chk">'+checkLine()+'</p><p><button class="ln" data-a="csv">Download this list as a spreadsheet</button><button class="ln" data-a="checkfile">Download everything for checking</button></p><p>Study type, patient number and topic are read automatically from each title and abstract. Open the paper before you cite it.</p><p>Version '+VERSION+'</p></footer></main>';
   const o=document.querySelector('.lv .on');if(o&&o.scrollIntoView&&!desk())try{o.parentNode.scrollLeft=Math.max(0,o.offsetLeft-24);}catch(_){}
 }
 const checkLine=()=>searching?'<span role="status">'+esc(progressText(srcBusy(view.med)||!srcBusy(other(view.med))?view.med:other(view.med)))+'</span>':(LIB[view.med].meta.lastSearch?'Checked '+esc(fmtWhen(LIB[view.med].meta.lastSearch))+'. ':'')+'<button class="ln" data-a="check">Check now</button> <button class="ln" data-a="rebuild">Read everything again</button>'+(LIB[view.med].full?' This browser has little storage left, so abstracts are kept shortened.':'');
@@ -1111,8 +1195,8 @@ function topicsWith(){
 const CSV_COLS=['Title','Medicine','StudyName','StudyType','Phase','Patients','Topics','Published','Journal','KeyResult','USLabel','PMID','DOI','PaperLink','RadarLink','Status'];
 function csvRow(p){
   const d=dparts(p),two=n=>String(n).padStart(2,'0'),kr=keyResult(p),n=nOf(p),ind=indicationOf(p);
-  return [p.title,medOf(p).name,trialName(p),typeName(p),phaseOf(p),n==null?'':n,[...new Set(domainsOf(p).concat(sectorOf(p)))].filter(t=>t!=='General').map(t=>tLab(p._m,t)).join('; '),
-    d?d[0]+'-'+two(d[1]||1)+'-'+two(d[2]||1):'',venue(p),kr?kr.t:'',ind==='outside'?'Beyond the US label':ind==='label'?'Labelled condition':'Not stated',p.pmid||'',p.doi||'',linkOf(p),baseURL()+studyHash(fp(p)),flags(p).join('. ')||'Journal article'];
+  return [titleOf(p),medOf(p).name,trialName(p),typeName(p),phaseOf(p),n==null?'':n,[...new Set(domainsOf(p).concat(sectorOf(p)))].filter(t=>t!=='General').map(t=>tLab(p._m,t)).join('; '),
+    d?d[0]+'-'+two(d[1]||1)+'-'+two(d[2]||1):'',venue(p),kr?kr.t:'',p._m==='ani'&&/nephrit/.test(norm(p.title))?'Lupus nephritis: severe active disease not evaluated, per the US label':ind==='outside'?'Beyond the US label':ind==='label'?'Labelled condition':'Not stated',p.pmid||'',p.doi||'',linkOf(p),baseURL()+studyHash(fp(p)),flags(p).join('. ')||'Journal article'];
 }
 function download(){
   const L=current(),q=v=>{v=String(v==null?'':v).replace(/\s+/g,' ');if(/^[=+@]/.test(v))v=' '+v;return '"'+v.replace(/"/g,'""')+'"';};
@@ -1123,9 +1207,9 @@ function download(){
 }
 /* Both medicines with abstracts, to check the automatic labels against the papers. */
 function downloadCheck(){
-  const q=v=>'"'+String(v==null?'':v).replace(/\s+/g,' ').replace(/"/g,'""')+'"',rows=[['Medicine','Title','Type','Name','PubTypes','Journal','Date','Kind','PMID','DOI','Sector','Topics','Label','Patients','KeyResult','Sources','Abstract']];
-  allPapers().forEach(p=>rows.push([p._m,p.title,designOf(p),trialName(p),(p.ptypes||[]).concat(p.ptype||[]).join('; '),p.journal,p.date,p.kind||'',p.pmid,p.doi,sectorOf(p),domainsOf(p).join('; '),indicationOf(p),nOf(p),(keyResult(p)||{}).t||'',(p.sources||[]).join('; '),(p.abstract||'').slice(0,1500)]));
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='radar-check.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},800);return rows.length;
+  const q=v=>'"'+String(v==null?'':v).replace(/\s+/g,' ').replace(/"/g,'""')+'"',rows=[['Medicine','Title','Type','Name','PubTypes','Journal','Date','Kind','PMID','DOI','Sector','Topics','Label','Patients','KeyResult','Sources','Abstract','Version']];
+  allPapers().forEach(p=>rows.push([p._m,p.title,designOf(p),trialName(p),(p.ptypes||[]).concat(p.ptype||[]).join('; '),p.journal,p.date,p.kind||'',p.pmid,p.doi,sectorOf(p),domainsOf(p).join('; '),indicationOf(p),nOf(p),(keyResult(p)||{}).t||'',(p.sources||[]).join('; '),(p.abstract||''),VERSION]));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='radar-check-version-'+VERSION+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},800);return rows.length;
 }
 function refreshList(){const l=$('list'),t=$('lv');if(l)l.innerHTML=listHTML();if(t)t.innerHTML=tabsHTML();}
 
@@ -1149,7 +1233,7 @@ function renderStudy(){
   const cit=au+[venue(p),fmtLong(p)].filter(Boolean).join(', ');
   const L=M().label,nm={radar:'Radar',evidence:'Evidence',map:'Map',digest:'Digest'}[view.prev]||'Radar';
   $('app').innerHTML=head('<div class="tl"><button class="bk" data-a="back">'+BACK+nm+'</button><span><button data-a="save" aria-pressed="'+isSaved(p)+'">'+(isSaved(p)?'Saved':'Save')+'</button><button data-a="share">Share</button></span></div>'+
-    (t?'<h1>'+esc(t)+'</h1><p class="full">'+esc(p.title)+'</p>':'<h1 class="long">'+esc(p.title)+'</h1>')+'<p class="cit">'+esc(cit)+'</p>','st')+
+    (t?'<h1>'+esc(t)+'</h1><p class="full">'+esc(titleOf(p))+'</p>':'<h1 class="long">'+esc(titleOf(p))+'</h1>')+'<p class="cit">'+esc(cit)+'</p>','st')+
     '<main class="pg study"><div class="main">'+
     '<div class="fig">'+(n!=null?'<b>'+fmtN(n)+'</b><span>'+(n===1?'patient':'patients')+'<br>'+esc(ph?ph+' trial':typeName(p))+'</span>':'<span class="only">'+esc(ph?ph+' trial':typeName(p))+'</span>')+'</div>'+
     (kr?'<blockquote>“'+esc(kr.t)+'”</blockquote><p class="cap">Word for word from '+kr.s+'</p>':'<p class="cap none">'+(p.abstract?'The abstract states no result in a single sentence.':'No abstract is available for this record.')+' Read the paper for its results.</p>')+
@@ -1160,12 +1244,12 @@ function renderStudy(){
     '<details><summary>US label, checked December 2026</summary><p>'+esc(L.text)+' <a class="ln" href="'+L.url+'" target="_blank" rel="noopener">Current label</a></p><p>Labels differ between countries.</p></details>'+
     '<p class="fine">'+esc([p.pmid?'PMID '+p.pmid:'',p.doi?'doi:'+p.doi:'','Found in '+(p.sources||[]).join(', ')].filter(Boolean).join('. '))+'.</p></div></main>';
 }
-function cite(p){const au=p.au&&p.au.length?p.au.join(', ')+((p.nau||0)>p.au.length?', et al':'')+'. ':'';return au+p.title.replace(/\.$/,'')+'. '+(venue(p)?venue(p)+'. ':'')+(fmtDate(p)?fmtDate(p)+'. ':'')+(p.doi?'doi:'+p.doi:p.pmid?'PMID '+p.pmid:'');}
+function cite(p){const au=p.au&&p.au.length?p.au.join(', ')+((p.nau||0)>p.au.length?', et al':'')+'. ':'';return au+titleOf(p)+'. '+(venue(p)?venue(p)+'. ':'')+(fmtDate(p)?fmtDate(p)+'. ':'')+(p.doi?'doi:'+p.doi:p.pmid?'PMID '+p.pmid:'');}
 function copy(txt,btn,done){const was=btn.textContent,ok=()=>{btn.textContent=done||'Copied';setTimeout(()=>{btn.textContent=was;},1700);};
   try{navigator.clipboard.writeText(txt).then(ok,()=>prompt('Copy:',txt));}catch(_){prompt('Copy:',txt);}}
 async function share(p,btn){
-  const kr=keyResult(p),url=baseURL()+studyHash(fp(p)),text=(trialName(p)?trialName(p)+': ':'')+p.title+'\n'+[venue(p),fmtDate(p)].filter(Boolean).join(', ')+'\n'+typeLine(p)+(kr?'\n“'+kr.t+'”':'')+'\n'+linkOf(p);
-  if(navigator.share)try{await navigator.share({title:p.title,text,url});return;}catch(e){if(e&&e.name==='AbortError')return;}
+  const kr=keyResult(p),url=baseURL()+studyHash(fp(p)),text=(trialName(p)?trialName(p)+': ':'')+titleOf(p)+'\n'+[venue(p),fmtDate(p)].filter(Boolean).join(', ')+'\n'+typeLine(p)+(kr?'\n“'+kr.t+'”':'')+'\n'+linkOf(p);
+  if(navigator.share)try{await navigator.share({title:titleOf(p),text,url});return;}catch(e){if(e&&e.name==='AbortError')return;}
   copy(text+'\nOn the radar: '+url,btn);
 }
 
@@ -1191,12 +1275,12 @@ function digestSet(m){
 function digestText(mail){
   const n=new Date(),lines=['Evidence Radar: the last '+(view.dg==='7'?'7':'30')+' days, to '+n.getDate()+' '+MLONG[n.getMonth()+1]+' '+n.getFullYear()];
   MED_ORDER.forEach(m=>{const S=digestSet(m);lines.push('',MEDS[m].name.toUpperCase()+': '+(S.length?S.length+' '+(S.length===1?'record':'records'):'nothing new in this period'));
-    S.slice(0,mail?4:40).forEach((p,i)=>{const kr=keyResult(p);lines.push('',(i+1)+'. '+(trialName(p)?trialName(p)+': ':'')+p.title,'   '+[typeLine(p),venue(p),fmtDate(p)].filter(Boolean).join('. ')+(indicationOf(p)==='outside'?'. Beyond the US label':''));if(kr&&!mail)lines.push('   “'+kr.t+'”');lines.push('   '+linkOf(p));});
+    S.slice(0,mail?4:40).forEach((p,i)=>{const kr=keyResult(p);lines.push('',(i+1)+'. '+(trialName(p)?trialName(p)+': ':'')+titleOf(p),'   '+[typeLine(p),venue(p),fmtDate(p)].filter(Boolean).join('. ')+(indicationOf(p)==='outside'?'. Beyond the US label':''));if(kr&&!mail)lines.push('   “'+kr.t+'”');lines.push('   '+linkOf(p));});
     if(S.length>(mail?4:40))lines.push('','   and '+(S.length-(mail?4:40))+' more on the radar');});
   lines.push('','Quoted results are word for word from each abstract.',baseURL());return lines.join('\n');
 }
 function renderDigest(){
-  const block=m=>{const S=digestSet(m);return '<section style="--bg:'+MEDS[m].bg+'"><h2 class="sh">'+MEDS[m].name+' '+S.length+'</h2>'+(S.length?S.slice(0,40).map(p=>{const kr=keyResult(p);return '<button class="row dg" data-k="'+esc(fp(p))+'">'+(trialName(p)?'<span class="acr">'+esc(trialName(p))+'</span>':'')+'<span class="ti">'+esc(p.title)+'</span><span class="me">'+esc([typeLine(p),[venue(p),fmtDate(p)].filter(Boolean).join(', ')].join('. '))+'</span>'+(kr?'<span class="qt">“'+esc(kr.t)+'”</span>':'')+'</button>';}).join(''):'<p class="cap">Nothing new in this period.</p>')+'</section>';};
+  const block=m=>{const S=digestSet(m);return '<section style="--bg:'+MEDS[m].bg+'"><h2 class="sh">'+MEDS[m].name+' '+S.length+'</h2>'+(S.length?S.slice(0,40).map(p=>{const kr=keyResult(p);return '<button class="row dg" data-k="'+esc(fp(p))+'">'+(trialName(p)?'<span class="acr">'+esc(trialName(p))+'</span>':'')+'<span class="ti">'+esc(titleOf(p))+'</span><span class="me">'+esc([typeLine(p),[venue(p),fmtDate(p)].filter(Boolean).join(', ')].join('. '))+'</span>'+(kr?'<span class="qt">“'+esc(kr.t)+'”</span>':'')+'</button>';}).join(''):'<p class="cap">Nothing new in this period.</p>')+'</section>';};
   $('app').innerHTML='<div class="ink">'+head('<div class="tl"><span class="ms"><button data-dg="7" aria-pressed="'+(view.dg==='7')+'">7 days</button><button data-dg="30" aria-pressed="'+(view.dg==='30')+'">30 days</button></span></div><h1>Digest</h1><p class="full">Everything published or added in the period, strongest evidence first.</p>','ev')+
     '<main class="pg"><div class="acts"><button class="bt" data-a="dcopy">Copy for Teams or email</button><a class="ln" href="mailto:?subject='+encodeURIComponent('Evidence Radar: last '+view.dg+' days')+'&body='+encodeURIComponent(digestText(true).slice(0,1800))+'">Open in email</a></div><div class="dgs">'+MED_ORDER.map(block).join('')+'</div></main></div>';
 }
@@ -1229,7 +1313,9 @@ function onProgress(){clearTimeout(pT);pT=setTimeout(()=>{if(view.tab==='radar')
 function onRecords(m){if(pending)openPending();
   if(view.tab==='radar'&&(desk()||view.med===m)){drawRadar(m);refreshPanel(m);}
   else if(view.tab==='evidence'&&view.med===m)refreshList();}
-function onDone(){if(pending)openPending();
+function onDone(){
+  if(prefs.again&&prefs.again.length){const T=new Map(allPapers().map(p=>[titleKey(p.title)||norm(p.title),fp(p)]));prefs.saved=[...new Set(prefs.saved.concat(prefs.again.map(t=>T.get(titleKey(t)||norm(t))).filter(Boolean)))];delete prefs.again;savePrefs();}
+if(pending)openPending();
   if(view.tab==='radar'){(desk()?MED_ORDER:[view.med]).forEach(m=>{drawRadar(m);refreshPanel(m);});const b=document.querySelector('.foot button');if(b){b.disabled=false;b.textContent='Check for new papers';}}
   else if(view.tab==='evidence'){refreshList();const c=$('chk');if(c)c.innerHTML=checkLine();}
   else if(view.tab==='digest'||view.tab==='map')render();}
@@ -1285,7 +1371,7 @@ function tapRadar(box,e){
 document.addEventListener('mousemove',e=>{const c=e.target.closest&&e.target.closest('.rz'),tip=$('tip');if(!c||!geo[c.id.slice(3)]||!(window.matchMedia&&matchMedia('(hover:hover)').matches)){tip.hidden=true;return;}
   const g=geo[c.id.slice(3)],r=c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let b=null,bd=9;g.dots.forEach(d=>{const D=Math.hypot(d.x-x,d.y-y)-d.s;if(D<bd){bd=D;b=d;}});
   c.style.cursor=b||(e.target.closest('.sl'))?'pointer':'';if(!b){tip.hidden=true;return;}
-  tip.hidden=false;tip.textContent=(trialName(b.p)?trialName(b.p)+': ':'')+b.p.title+' '+[TYPE[designOf(b.p)],fmtDate(b.p)].filter(Boolean).join(', ');
+  tip.hidden=false;tip.textContent=(trialName(b.p)?trialName(b.p)+': ':'')+titleOf(b.p)+' '+[TYPE[designOf(b.p)],fmtDate(b.p)].filter(Boolean).join(', ');
   tip.style.left=Math.min(e.clientX+14,innerWidth-300)+'px';tip.style.top=(e.clientY+18)+'px';});
 let qT=0;
 document.addEventListener('input',e=>{if(e.target.id!=='q')return;clearTimeout(qT);const v=e.target.value;qT=setTimeout(()=>{if(v&&!view.q)view.lvl='all';view.q=v;shown=20;refreshList();},160);});
