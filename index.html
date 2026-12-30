@@ -320,7 +320,27 @@ function ownSentence(p,rx){
 }
 const FUTURE=/\b(?:may|might|could|should|will|must) be (?:examined|explored|confirmed|investigated|evaluated|considered|assessed|validated)|(?:further|future|larger|additional|prospective|more) (?:\w+[ ,-]+){0,4}(?:studies|trials|research|data|investigation)[^.]{0,60}(?:need|warrant|requir|necessary|should|will|may)|(?:are|is) (?:needed|warranted|required|necessary)\b/;
 const TRIAL_NAMES=/\b(?:tulip[\s-]?(?:1|2|sc|lte|ln)|muse|iris|spark|sunflower|lavender|baxhtn|bax24|baxasia|brighthn|brightn|fighthn|fightn|halo|regency|bliss[\w-]*|allegory)\b/g;
+// Read by hand on the publisher's page, because no open source gives the abstract.
+const HAND={'10.1016/j.ard.2026.10.2906':{study:'EFFORT-SLE',des:'rwe',n:42,abs:"RESULTS: A total number of 42 patients from 6 different countries were included. The mean follow-up time for the entire cohort was 10.4±7.3 months. CHR was achieved after 3 months of therapy by 21.1% of patients who specifically started ANI for hematologic manifestations and by 22.7% of patients presenting some degree of hematologic abnormality, but who started ANI for other clinical manifestations. CONCLUSIONS: In this multicentric study ANI appears to be a valuable option for the treatment of hematologic abnormalities in SLE patients and to be able to reduce the glucocorticoid burden of the backbone therapy. CHR is rapidly achieved, being more likely to be reached within the first months of treatment, especially in patients with less inflammatory phenotype at the time of drug beginning and in those with milder hematologic alterations."}};
+const handOf=p=>HAND[(p.doi||'').toLowerCase()];
+// The name a paper gives its own study: "results from the EFFORT-SLE study"
+const NOT_STUDY=/^(?:SLE|CLE|RCTS?|ANI|USA|UK|EU|LLDAS|DORIS|EULAR|ACR|CKD|HTN|IIA|IIB|III|IFN|IFNAR1|BICLA|SLEDAI|CLASI|BILAG|EUSTAR|MODERN|REAL|COVID-19|KARDIA-\d|TULIP(?:-\w+)?)$/;
+function studyName(p){
+  if(p._sn!==undefined)return p._sn;const h=handOf(p);if(h)return p._sn=h.study;
+  const m=[...String(p.title).matchAll(/\b([A-Z][A-Z0-9]{2,}(?:-[A-Z0-9]+)*)\b(?: [A-Za-z-]+)? (?:[Ss]tudy|[Tt]rial|[Rr]egistry|STUDY|TRIAL|REGISTRY)\b/g)].map(x=>x[1]).filter(x=>!NOT_STUDY.test(x)&&!(String(p.title)===String(p.title).toUpperCase()));
+  return p._sn=m[0]||'';
+}
+const siblings=p=>{const n=studyName(p);return n?LIB[p._m].papers.filter(x=>x!==p&&studyName(x)===n):[];};
+const REVIEWLIKE=/review|correspond|letter|reply|response to|comment|editorial|correction|erratum|viewpoint|perspective|guideline|recommend|consensus|update|advances|insight|landscape|overview|approval|approves|new kid|opinion|scan\b|summary|emerging|therap(?:y|ies|eutics?) (?:for|in|of)|treatments? (?:for|of)|management|\blay\b|plain language|critical analysis|promis|profile of|new product|dermatologist|^more (?:about|on)/i;
 function designOf(p){
+  const h=handOf(p);if(h)return h.des;
+  const d=designRaw(p);
+  if(d!=='other'||p._dq||p._design||/protocol|rationale|study design|\bdesign of\b|baseline characteristics/i.test(p.title)||(p.abstract||'').length>60)return d;
+  // Only a title: take the type from the full paper of the same study, else say that it is not stated.
+  const s=siblings(p).map(x=>designRaw(x)).find(x=>x!=='other');
+  return s||(REVIEWLIKE.test(p.title)||(p.ptypes||[]).some(x=>/review|editorial|comment|letter|news/i.test(x))?'other':'unk');
+}
+function designRaw(p){
   if(p._des)return p._des;
   const t=norm(p.title),b=norm(p.abstract||''),j=norm(p.journal),raw=(p.ptypes||[]).concat(p.ptype?[p.ptype]:[]),types=raw.map(norm);
   const set=(d,q,src)=>{p._des=d;p._dq=q?{q,src}:null;return d;};
@@ -376,6 +396,14 @@ function designOf(p){
 /* ---------- patients reported ----------
    The first sample size stated in the title, else in the abstract. */
 function patientsOf(p){
+  const h=handOf(p);if(h)return h.n;
+  const n=patientsRaw(p);if(n==null)return n;const a=p.abstract||'';
+  // An entry criterion, or one case beside several patients, is not the size of the study.
+  if(new RegExp('case series with '+n+' patients that').test(a))return null;
+  if(n===1&&/\b(?:two|three|four|five|six|seven|eight|nine|ten|[2-9]|1\d)\b (?:[\w-]+ ){0,3}(?:patients|cases|children|siblings)/i.test(a))return null;
+  return n;
+}
+function patientsRaw(p){
   /* The size of the whole study, only when the title or one sentence states it plainly.
      One arm of a study, two groups side by side, or a planned number give no figure at all. */
   if(p._n!==undefined)return p._n;
@@ -501,7 +529,7 @@ function phaseOf(p){
   return 'Phase '+({i:1,ii:2,iii:3,iv:4}[m[1].toLowerCase()]||m[1])+(m[2]||'').toLowerCase();
 }
 const CODE=/^\|?\s*(?:(?:[Aa]bstract|PAPER)\s+[A-Z]{0,3}\d+|(?:OP|POS|ABS?|Abs|SAT|THU|FRI|SUN|WED|PO|PS|OR|LBA|LBO|LBP|LB|WCN|TH|MP|FR|SA|SU|PV|EP|OA|OC|CO|Co|PT|BI|CT|EE|O|P|S)[\s.:-]*\d[\d:.-]*(?:\s\(P\d+\))?|ERA\d+-[A-Z]+-\d+|\d{2}-[A-Z]-\d+(?:-[A-Z]+)?|(?!(?:19|20)\d\d\b)\d{1,5}(?=\s+[A-Z|])|\d{3,4}(?=\s+-\s))\s*[|:.-]?\s+(?=\S)/;
-const CONGRESS=/suppl|10\.1097\/01\.hjh|jendso\/bva[a-z]\d+\.\d|-eular\.|-el\.\d|lupus21century|-sswc\.|\.eular/i;
+const CONGRESS=/suppl|10\.1016\/j\.ard\.2026\.10\.[1-9]\d{2,3}$|10\.1097\/01\.hjh|jendso\/bva[a-z]\d+\.\d|-eular\.|-el\.\d|lupus21century|-sswc\.|\.eular/i;
 const kindOf=p=>p.kind==='abstract'||p.kind==='preprint'?p.kind:((CODE.test(p.title)||/^\s*\|/.test(p.title))&&!p.pmid)||CONGRESS.test(p.doi||'')||/poster|plenary|oral presentation|abstracts?$/i.test(p.journal||'')||(p.pmid?false:/^10\.1681\/asn\.20\d\d[a-z0-9]{6,}$/i.test(p.doi||''))?'abstract':'';
 function sourceKind(p){
   return p.kind==='abstract'?'Congress abstract':p.kind==='preprint'?'Preprint':'Peer-reviewed';
@@ -756,6 +784,7 @@ const fp=p=>p.doi?'d:'+p.doi.toLowerCase()
 
 const titleKey=t=>{const k=norm(t).replace(/[^a-z0-9]/g,'');return k.length>=40?k:'';};
 function dedupe(m){
+  LIB[m].papers.forEach(p=>{const h=handOf(p);if(h&&p.abstract!==h.abs){p.abstract=h.abs;clearCache(p);}delete p._sn;});
   const L=LIB[m],G=new Map(),drop=new Set();
   L.papers.forEach(p=>{const k=titleKey(p.title);if(k)(G.get(k)||G.set(k,[]).get(k)).push(p);});
   G.forEach(g=>{if(g.length<2)return;const second=p=>p.kind==='preprint'||/j\.medcle\.|inplasy/i.test(p.doi||''),lead=g.find(p=>p.pmid&&!second(p))||g.find(p=>!second(p));if(!lead)return;
@@ -846,7 +875,7 @@ async function runSearch(mode,first){
   searching=false;onDone();
 }
 
-const VERSION='3';
+const VERSION='4';
 /* =====================================================================
    INTERFACE
    ===================================================================== */
@@ -889,11 +918,11 @@ const sinceVisit=p=>!!(prevVisit&&p.addedAt&&p.addedAt>prevVisit&&p.addedAt>firs
 const fpM={};
 const firstPull=m=>{const L=LIB[m].papers,c=fpM[m];if(c&&c[0]===L.length)return c[1];const v=L.reduce((a,p)=>p.addedAt&&(!a||p.addedAt<a)?p.addedAt:a,0)+6e5;fpM[m]=[L.length,v];return v;};
 const isSaved=p=>prefs.saved.includes(fp(p));
-const LV=[['rct','Trials','Randomised trial'],['meta','Meta-analyses','Meta-analysis'],['rwe','Real-world','Real-world cohort'],['posthoc','Secondary analyses','Secondary analysis of a trial'],['case','Case reports','Case report or series'],['other','Reviews','Review or other'],['all','All','']];
+const LV=[['rct','Trials','Randomised trial'],['meta','Meta-analyses','Meta-analysis'],['rwe','Real-world','Real-world cohort'],['posthoc','Secondary analyses','Secondary analysis of a trial'],['case','Case reports','Case report or series'],['other','Reviews','Review or other'],['unk','Type not stated','Type not stated'],['all','All','']];
 const TYPE=Object.fromEntries(LV.map(l=>[l[0],l[2]]));
-const RANK={rct:0,meta:1,posthoc:2,rwe:3,case:4,other:5};
-const WEIGHT={rct:3,meta:3,posthoc:2,rwe:2,case:1,other:1};
-const nOf=p=>designOf(p)==='other'?null:patientsOf(p);
+const RANK={rct:0,meta:1,posthoc:2,rwe:3,case:4,other:5,unk:5};
+const WEIGHT={rct:3,meta:3,posthoc:2,rwe:2,case:1,other:1,unk:1};
+const nOf=p=>/^(?:other|unk)$/.test(designOf(p))?null:patientsOf(p);
 const pts=n=>fmtN(n)+(n===1?' patient':' patients');
 // "Randomised" is written only when the record says so.
 const typeName=p=>{const d=designOf(p);if(d==='other'&&isDesign(p))return 'Trial design';if(d!=='rct')return TYPE[d];
@@ -940,7 +969,7 @@ function keyResult(p){
   if(p._kr!==undefined)return p._kr;
   return p._kr=(()=>{
     const a=absOf(p);if(a.length<60)return null;
-    const take=(txt,src)=>{const ss=splitS(txt).filter(x=>!FUND.test(x)&&whole(x)&&!FUTURE.test(norm(x))&&!DEMOG.test(x)&&!onlyWho(x)&&!/^(?:the )?(?:primary|secondary) (?:outcomes?|end ?points?) (?:was|were) (?:the |change)/i.test(x));if(ss[1]&&/^this (?:[\w-]+ ){0,4}(?:represents|is|was) the (?:longest|largest|first)\b/i.test(ss[0]))ss.shift();let o=ss[0]||'';if(ss[1]&&(o+' '+ss[1]).length<260)o+=' '+ss[1];
+    const take=(txt,src)=>{const ss=splitS(txt).filter(x=>!FUND.test(x)&&whole(x)&&!FUTURE.test(norm(x))&&!DEMOG.test(x)&&!onlyWho(x)&&!/^(?:the )?(?:primary|secondary) (?:outcomes?|end ?points?) (?:was|were) (?:the |change)/i.test(x));if(ss[1]&&/^this (?:[\w-]+ ){0,4}(?:represents|is|was) the (?:longest|largest|first)\b/i.test(ss[0]))ss.shift();let o=ss[0]||'';if(ss[1]&&(o+' '+ss[1]).length<260&&a.includes(o+' '+ss[1]))o+=' '+ss[1];o=o.replace(/\s+o?\.\.$/,'');
       if(o.length>340)o=o.slice(0,337).replace(/\s\S*$/,'')+'…';return o.length>25&&!AIM.test(o)?{t:o.trim(),s:src}:null;};
     let m=a.match(/(?:conclusions?(?: and relevance)?|interpretation)\s*:\s*(.+)$/i),r=m&&take(m[1],'the abstract, Conclusions');
     if(r)return r;
@@ -959,11 +988,16 @@ function pick(p,rx,need){
   ss.forEach(x=>{if(!rx.test(x)||AIM.test(x)||FUND.test(x)||x.length>520||(kr&&kr.t.includes(x)))return;const sc=(/\d/.test(x)?2:0)+(RESULTISH.test(x)?1:0);if(need&&sc<need)return;if(sc>bs){bs=sc;best=x;}});
   return best;
 }
+function wholeQuote(p){
+  const k=keyResult(p),m=absOf(p).match(/(?:conclusions?(?: and relevance)?|interpretation)\s*:\s*(.+)$/i);if(!k||!m||!m[1].includes(k.t.replace(/…$/,'')))return k;
+  const o=[];for(const x of splitS(m[1])){if(FUND.test(x)||/^(?:clinical )?trial registr|^prospero|^registration/i.test(x))break;o.push(x);}
+  const t=o.join(' ');return t.length>k.t.length&&t.length<1200&&m[1].includes(t)?{t,s:k.s}:k;
+}
 function rowsOf(p){
   const rows=[],d=designOf(p),n=nOf(p),ab=p.abstract||'',trial=d==='rct'||d==='posthoc';
   if(trial&&/placebo/i.test(ab+p.title))rows.push(['Versus','Placebo']);
   if(n!=null&&p._nq&&p._nq.src!=='Title'&&(!keyResult(p)||!keyResult(p).t.includes(p._nq.q)))rows.push(['Patients',p._nq.q.replace(HEADS,''),1]);
-  if(d!=='other'){
+  if(d!=='other'&&d!=='unk'){
     const e=pick(p,/primary (?:efficacy |safety )?(?:end[\s-]?points?|outcomes?)/i);if(e)rows.push(['Primary endpoint',e,1]);
     const s=pick(p,/adverse|hyperkal|hyponatr|serum potassium|herpes zoster|infections?\b|discontinued|well tolerated|deaths?\b/i,2);if(s&&s!==e)rows.push(['Safety',s,1]);
   }
@@ -1247,7 +1281,7 @@ function clearHash(){try{if(location.hash)history.replaceState(null,'',location.
 function goBack(){view.tab=['radar','evidence','map','digest'].includes(view.prev)?view.prev:'radar';clearHash();saveView();render();top0(backY);}
 function renderStudy(){
   const p=byKey(view.sel);if(!p){view.tab='radar';return render();}
-  const t=trialName(p),n=nOf(p),kr=keyResult(p),ph=phaseOf(p),free=freeLinkOf(p),d=designOf(p);
+  const t=trialName(p),n=nOf(p),kr=wholeQuote(p),ph=phaseOf(p),free=freeLinkOf(p),d=designOf(p),sib=siblings(p).sort((x,y)=>dkey(y)-dkey(x)).slice(0,4);
   const au=p.au&&p.au.length?p.au[0]+((p.nau||p.au.length)>1?' and others':'')+'. ':'';
   const cit=au+[venue(p),fmtLong(p)].filter(Boolean).join(', ');
   const L=M().label,nm={radar:'Radar',evidence:'Evidence',map:'Map',digest:'Digest'}[view.prev]||'Radar';
@@ -1256,6 +1290,7 @@ function renderStudy(){
     '<main class="pg study"><div class="main">'+
     '<div class="fig">'+(n!=null?'<b>'+fmtN(n)+'</b><span>'+(n===1?'patient':'patients')+'<br>'+esc(ph?ph+' trial':typeName(p))+'</span>':'<span class="only">'+esc(ph?ph+' trial':typeName(p))+'</span>')+'</div>'+
     (kr?'<blockquote>“'+esc(kr.t)+'”</blockquote><p class="cap">Word for word from '+kr.s+'</p>':'<p class="cap none">'+(p.abstract?'The abstract states no result in a single sentence.':'No abstract is available for this record.')+' Read the paper for its results.</p>')+
+    (sib.length?'<section class="sib"><h2 class="sh">Also from the '+esc(studyName(p))+' study</h2>'+sib.map(rowHTML).join('')+'<p class="cap none">These records can describe the same patients. Do not add their numbers together.</p></section>':'')+
     '</div><div class="side"><dl>'+rowsOf(p).map(([k,v,q])=>'<div'+(q?' class="q"':'')+'><dt>'+k+'</dt><dd>'+(q?'“'+esc(v)+'”':esc(v))+'</dd></div>').join('')+'</dl>'+
     '<a class="bt" href="'+esc(linkOf(p))+'" target="_blank" rel="noopener">Read the paper'+ARROW+'</a>'+
     '<div class="lnks">'+(free&&free!==linkOf(p)?'<a class="ln" href="'+esc(free)+'" target="_blank" rel="noopener">Free full text</a>':'')+'<button class="ln" data-a="cite">Copy citation</button></div>'+
