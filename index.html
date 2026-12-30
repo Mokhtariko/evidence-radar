@@ -30,8 +30,7 @@ body[data-tab=radar]{background:var(--bg);color:#fff;transition:background .45s}
 .rp[data-med=bax]{--soft:#c5ccf6}.rp[data-med=ani]{--soft:#b4d6dc}
 .rz text{fill:var(--soft);text-anchor:middle;font-weight:600}.rz .sl{cursor:pointer}.rz .rl{font-weight:500}.rz .sl.on{fill:#fff;font-weight:750}
 .rz .w{fill:var(--new)}.rz .o{fill:#fff;fill-opacity:.45}.rz .dots circle{transform-box:fill-box;transform-origin:center}
-.rz .sel{fill:none;stroke:var(--new);stroke-width:1.6;transform-box:fill-box;transform-origin:center}
-.rz .sel.old{stroke:#fff}
+.rz .sh2{fill:var(--bg)}.rz .sel{fill:none;stroke:#fff;stroke-width:1.9}.rz .top{fill:var(--new)}.rz .top.old{fill:#fff}
 .sweep{position:absolute;border-radius:50%;background:conic-gradient(from 230deg,rgba(255,255,255,0) 0,rgba(255,255,255,.035) 45deg,rgba(255,255,255,.25) 130deg,rgba(255,255,255,0) 130.3deg);will-change:transform}
 .sweep:after{content:"";position:absolute;left:50%;top:0;width:1.8px;height:50%;margin-left:-.9px;background:#fff;border-radius:1px}
 @keyframes pop{0%{transform:scale(0);opacity:0}60%{transform:scale(1.7);opacity:1}100%{transform:scale(1);opacity:1}}
@@ -43,7 +42,7 @@ body[data-tab=radar]{background:var(--bg);color:#fff;transition:background .45s}
 .lead .n{color:var(--new);flex:none;font-size:92px;line-height:.78;font-weight:800;font-stretch:88%;letter-spacing:-.05em;padding:2px 0;align-self:flex-start}
 .lead .n.d2{font-size:78px;font-stretch:76%}.lead .n.d3{font-size:58px;font-stretch:70%}
 .lead .n span{display:block;font-size:15px;line-height:1;letter-spacing:0;font-weight:600;font-stretch:100%;margin:13px 0 0 3px}
-.lead .tx{flex:1;min-width:0;display:block}
+.lead .tx{flex:1;min-width:0;display:block;align-self:flex-start}
 .lead small{display:block;font-size:13px;line-height:1.1;font-weight:600}
 .lead h2{font-size:17.5px;line-height:1.25;font-weight:650;letter-spacing:-.008em;margin-top:6px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .lead h2.wait{font-size:24px;margin:0}.lead .src{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13.5px;margin-top:5px}.lead .src span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -296,29 +295,58 @@ const DESIGNS=[
 const DESIGN_LABEL=Object.fromEntries(DESIGNS.map(d=>[d[0],d[1]]));
 const COL_ORDER=['rct','posthoc','meta','rwe','case','other'];
 const DESIGN_RANK=Object.fromEntries(COL_ORDER.map((k,i)=>[k,i]));
+/* A paper gets a study type only when it reports that study itself. Reviews and
+   comments describe other people's trials, so a trial word somewhere in the
+   abstract is never enough. When it is unclear, the record stays in Reviews. */
+const TITLE_OTHER=/rationale and design|design and rationale|(?:study|trial) protocol|protocol (?:for|of) (?:a|the)\b|^(?:re|reply|comment|correction|erratum|response to|letter)\b|\b(?:reply|author'?s'? repl|commentary|editorial|viewpoint)\b/;
+const TITLE_REVIEW=/\b(?:review|update|overview|perspectives?|landscape|insights?|implications|critical appraisal|state of the art|advances|emerging|lessons|guidelines?|recommendations|consensus|current evidence|clinical evidence|regulatory approval|first approval|ready to change|what (?:is|do|does|we)|new era|future directions?|mechanisms?)\b/;
+const REVIEW_TEXT=/purpose of (?:the |this )?review|recent findings\s*:|areas covered\s*:|expert opinion\s*:|\b(?:this|the present|our|in this|present) (?:\w+ ){0,3}(?:review|article summari|overview|commentary|editorial|perspective|viewpoint|chapter|drug evaluation)\b|\bwe (?:\w+ )?(?:review|summari[sz]e|discuss|outline|highlight)\b|narrative review|(?:article|paper) (?:reviews|summari[sz]es|discusses|provides|examines|explores)|milestones in the development/;
+const REVIEW_JOURNAL=/curr(?:ent)? opin|expert (?:opin|rev)|nat(?:ure)? rev|annu(?:al)? rev|trends (?:in )?|semin(?:ars)? |drugs today|\breviews?\b/;
+const STRUCT=/\b(?:methods?|patients and methods|design)\s*[:/]/, OWN=/\b(?:we|our|here)\b|\b(?:this|the present|the current) (?:[\w,/-]+ ){0,8}?(?:study|trial|analysis|cohort|series|report|research|survey|work|registry)\b|\bin this\b|\b(?:were|was) (?:\w+ )?(?:included|enrolled|reviewed|analy[sz]ed|identified|recruited|treated|collected|randomi[sz]ed|randomly|assigned|searched)\b|on a analyse|nous avons|ont ete inclus/;
+/* The first sentence that matches and speaks about the paper's own work. */
+function ownSentence(p,rx){
+  const a=String(p.abstract||'').replace(/\s+/g,' ');if(!a)return '';
+  const struct=STRUCT.test(norm(a));let sec='';
+  for(const x of a.split(/(?<=[.!?])\s+(?=[A-Z0-9(])/)){
+    const n=norm(x),h=n.match(/(?:^|[.:;] ?)(background(?:\/purpose)?|introduction|objectives?|aims?|purpose|methods?|results?|findings|conclusions?|interpretation|discussion)\s*:/);if(h)sec=h[1];
+    if(!rx.test(n))continue;
+    if(struct?/^(?:method|result|finding)/.test(sec)||(/^(?:objective|aim|purpose|conclusion|interpretation)/.test(sec)&&OWN.test(n)):OWN.test(n))return x.trim().slice(0,700);
+  }
+  return '';
+}
+const TRIAL_NAMES=/\b(?:tulip[\s-]?(?:1|2|sc|lte)|muse|iris|lavender|baxhtn|bax24|baxasia|brighthn|brightn|fighthn|fightn|halo|regency|bliss[\w-]*|allegory)\b/g;
 function designOf(p){
   if(p._des)return p._des;
-  const t=norm(p.title), b=norm(p.abstract||p.pasted||'');
-  const types=(p.ptypes||[]).concat(p.ptype?[p.ptype]:[]).map(norm);
-  let d='',q=null;
-  if(/rationale and design|design and rationale|(?:study|trial) protocol|protocol (?:for|of) (?:a|the)\b/.test(t)){p._dq={q:p.title,src:'Title'};return p._des='other';}
-  for(const [k,,rx] of DESIGNS.slice(0,5)){if(rx.test(t)){d=k;q={q:p.title,src:'Title'};break;}}
-  if(!d&&/case rep/.test(norm(p.journal))){d='case';q={q:p.journal,src:'Journal name'};}
-  if(!d){
-    const pt=rx=>(p.ptypes||[]).concat(p.ptype?[p.ptype]:[]).find(x=>rx.test(norm(x)));
-    let f;
-    if((f=pt(/meta-analysis|systematic review/)))d='meta';
-    else if((f=pt(/randomized controlled trial|clinical trial, phase/)))d='rct';
-    else if((f=pt(/case reports/)))d='case';
-    else if((f=pt(/observational study|multicenter study/)))d='rwe';
-    if(d)q={q:'Publication type: '+f,src:'PubMed record'};
+  const t=norm(p.title),b=norm(p.abstract||''),j=norm(p.journal),raw=(p.ptypes||[]).concat(p.ptype?[p.ptype]:[]),types=raw.map(norm);
+  const set=(d,q,src)=>{p._des=d;p._dq=q?{q,src}:null;return d;};
+  const pt=rx=>raw.find(x=>rx.test(norm(x)));
+  const fRct=pt(/randomi[sz]ed controlled trial|clinical trial, phase|^clinical trial$|controlled clinical trial/),fMeta=pt(/meta-analysis|systematic review/),fRev=pt(/^review$|review-article|editorial|comment|news/);
+  const tm=k=>DESIGNS.find(d=>d[0]===k)[2].test(t);
+  if(TITLE_OTHER.test(t)||pt(/protocol/))return set('other',p.title,'Title');
+  if(tm('meta'))return set('meta',p.title,'Title');
+  if(fMeta)return set('meta','Publication type: '+fMeta,'PubMed record');
+  if(tm('posthoc'))return set('posthoc',p.title,'Title');
+  const rev=!fRct&&(fRev||TITLE_REVIEW.test(t)||REVIEW_JOURNAL.test(j)||REVIEW_TEXT.test(b));
+  if(tm('rct')&&!rev)return set('rct',p.title,'Title');
+  if(tm('case'))return set('case',p.title,'Title');
+  if(tm('rwe'))return set('rwe',p.title,'Title');
+  if(/case rep/.test(j))return set('case',p.journal,'Journal name');
+  if(fRct){const ph=ownSentence(p,/post[\s-]?hoc|pooled (?:data|analys)|secondary analys|subgroup analys/);return ph?set('posthoc',ph,'Abstract'):set('rct','Publication type: '+fRct,'PubMed record');}
+  if(pt(/case reports?/))return set('case','Publication type: '+pt(/case reports?/),'PubMed record');
+  if(rev){
+    // "…and review of the literature" in a title can still head a series of the authors' own patients.
+    if(!fRev&&!REVIEW_JOURNAL.test(j)&&!REVIEW_TEXT.test(b)){const o=ownSentence(p,/(?:this|our|we)\b[^.]{0,80}(?:observational|retrospective|multicent|cohort|case series)[^.]{0,60}/);if(o)return set(/case series/.test(norm(o))?'case':'rwe',o,'Abstract');}
+    const s=/pubmed|medline|embase|cochrane|scopus|web of science/.test(b)&&ownSentence(p,/meta[\s-]?analys|systematic review/);
+    return s?set('meta',s,'Abstract'):set('other',fRev?'Publication type: '+fRev:'',fRev?'PubMed record':'');
   }
-  if(!d&&!types.some(x=>/^review$|editorial|comment/.test(x))){
-    for(const [k,,rx] of DESIGNS.slice(0,5)){const m=rx.exec(b);if(m){d=k;q={q:sentenceAt(p.abstract||p.pasted||'',m.index),src:p.abstract?'Abstract':'Pasted text'};break;}}
-  }
-  if(!d)d='other';
-  p._des=d;p._dq=q;
-  return d;
+  let s=ownSentence(p,/meta[\s-]?analys|systematic (?:review|literature)/);if(s)return set('meta',s,'Abstract');
+  s=ownSentence(p,/post[\s-]?hoc|pooled (?:data|analys)|secondary analys|exploratory analys|subgroup analys/);if(s)return set('posthoc',s,'Abstract');
+  const names=new Set(b.match(TRIAL_NAMES)||[]).size;
+  s=names<2&&ownSentence(p,/randomly (?:assigned|allocated)|(?:were|was) (?:then )?randomi[sz]ed|underwent randomi[sz]ation|(?:randomi[sz]ed|double[\s-]blind|placebo[\s-]controlled|phase (?:[1-4]|i{1,3}|iv)[ab]?\b)[^.]{0,90}(?:trial|study)/);if(s)return set('rct',s,'Abstract');
+  s=ownSentence(p,/we (?:report|describe) (?:on )?(?:a|an|one|two|three|four|five|six|\d+) (?:\w+ ){0,3}(?:patients?|cases?|wom[ae]n|m[ae]n|girl|boy)|\bcase series\b|(?:a|an) \d+[\s-]year[\s-]old/)||(/\ban? \d+[\s-]year[\s-]old (?:\w+ ){0,2}(?:woman|man|patient|female|male|girl|boy)/.test(b)?sentenceAt(p.abstract,b.search(/\ban? \d+[\s-]year[\s-]old/)):'');if(s)return set('case',s,'Abstract');
+  s=ownSentence(p,/real[\s-]world|registry|observational|retrospective|retrospectiv|prospective cohort|\bcohort|cohorte|multicent|medical records|chart review|routine (?:care|practice)|claims/);if(s)return set('rwe',s,'Abstract');
+  if(pt(/observational study|multicenter study/))return set('rwe','Publication type: '+pt(/observational study|multicenter study/),'PubMed record');
+  return set('other','','');
 }
 
 /* ---------- patients reported ----------
@@ -491,7 +519,7 @@ function parsePubmed(xml){
       return l?l.textContent.trim()+(ini?' '+ini.textContent.trim():''):(c?c.textContent.trim():'');}).filter(Boolean);
     const ptype=['Randomized Controlled Trial','Meta-Analysis','Systematic Review','Case Reports',
       'Review','Letter','Editorial','Comment'].find(t=>types.includes(t))||'';
-    const ptypes=types.filter(t=>/trial|meta-analysis|systematic review|case reports|observational|multicenter|review|letter|editorial|comment/i.test(t));
+    const ptypes=types.filter(t=>/trial|meta-analysis|systematic review|case reports|observational|multicenter|review|letter|editorial|comment|protocol|^news/i.test(t));
     const updates=[...a.querySelectorAll('CommentsCorrections')]
       .map(x=>x.getAttribute('RefType')).filter(t=>UPDATE_LABEL[t]);
     out.push({pmid,doi,pmcid,inpmc:pmcid?1:0,oa:pmcid?1:0,ptype,ptypes,updates:[...new Set(updates)],au:au.slice(0,3),nau:au.length,
@@ -534,7 +562,7 @@ function mapEpmc(x){
     freeUrl:open&&open.url?open.url:'',
     kind:isPre?'preprint':'',
     ptype:['Case Reports','Review','Letter'].find(t=>types.includes(t))||'',
-    ptypes:types.filter(t=>/trial|meta-analysis|systematic review|case report|observational|review|letter/i.test(t)),
+    ptypes:types.filter(t=>/trial|meta-analysis|systematic review|case report|observational|review|letter|editorial|comment|news|protocol/i.test(t)),
     title:textOf(x.title)||'[No title]',
     journal:(x.journalInfo&&x.journalInfo.journal&&
       (x.journalInfo.journal.medlineAbbreviation||x.journalInfo.journal.title))||(isPre?(x.bookOrReportDetails&&x.bookOrReportDetails.publisher)||'Preprint':''),
@@ -838,59 +866,68 @@ function rowsOf(p){
    Centre is today. Inside the first ring: the last three months. Second ring:
    one year. Outer ring: three years. Sector: topic. Size: strength of evidence.
    ===================================================================== */
-const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0)/4294967295;};
+const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}h^=h>>>16;h=Math.imul(h,2246822507);h^=h>>>13;h=Math.imul(h,3266489909);h^=h>>>16;return (h>>>0)/4294967295;};
 const RAD=Math.PI/180,norm360=a=>((a%360)+360)%360;
 const chosen={},intro={},geo={};
+// Papers about the medicine come before papers that only mention it in the abstract.
+const about=p=>medOf(p).rx.test(p.title)||(p._m==='bax'&&/aldosterone synthase/i.test(p.title))||(p._m==='ani'&&/interferon/i.test(p.title));
 function bestNew(m){
   const L=LIB[m].papers.filter(isNew),pool=L.length?L:LIB[m].papers;
-  return pool.slice().sort((a,b)=>(a.kind==='preprint')-(b.kind==='preprint')||RANK[designOf(a)]-RANK[designOf(b)]||dkey(b)-dkey(a))[0]||null;
+  return pool.slice().sort((a,b)=>about(b)-about(a)||(a.kind==='preprint')-(b.kind==='preprint')||RANK[designOf(a)]-RANK[designOf(b)]||dkey(b)-dkey(a))[0]||null;
 }
-const newList=m=>LIB[m].papers.filter(isNew).sort((a,b)=>RANK[designOf(a)]-RANK[designOf(b)]||dkey(b)-dkey(a));
+const newList=m=>LIB[m].papers.filter(isNew).sort((a,b)=>about(b)-about(a)||(a.kind==='preprint')-(b.kind==='preprint')||RANK[designOf(a)]-RANK[designOf(b)]||dkey(b)-dkey(a));
 const leadOf=m=>(chosen[m]&&byKey(chosen[m]))||bestNew(m);
 
 function layout(m,W,H){
-  const secs=MEDS[m].sectors,st=360/secs.length,R=Math.max(96,Math.min(W/2-24,H/2-14)),cx=W/2,cy=H/2,q=R/170;
+  const secs=MEDS[m].sectors,N=secs.length,R=Math.max(96,Math.min(W/2-24,H/2-14)),cx=W/2,cy=H/2,q=R/170;
   const fs=Math.max(11.5,Math.min(15,13*Math.sqrt(q)));
-  const labels=secs.map((s,i)=>{const a=(i+.5)*st*RAD,t=tLab(m,s),w=t.length*fs*.53/2;let x=cx+(R+1)*Math.sin(a),y=cy-(R+1)*Math.cos(a);
-    x=Math.min(W-12-w,Math.max(12+w,x));return {s,t,x,y,w:w+7,h:fs*.5+4};});
-  const rings=[[.5,'3 months'],[.76,'1 year']].map(([k,t])=>({t,x:cx,y:cy+R*k,w:t.length*fs*.23+6,h:fs*.4+3,ring:1}));
-  const now=Date.now(),bands=[[0,90,.17,.44],[90,365,.545,.72],[365,1095,.795,.95]];
-  const groups=[[],[],[]];
+  const now=Date.now(),bands=[[0,90,.15,.455],[90,365,.54,.725],[365,1095,.79,.955]],SZ=[[0,4.6,6.4,8.6],[0,2.4,3.6,5],[0,2.2,3.3,4.6]];
+  const all=[];
   LIB[m].papers.forEach(p=>{const k=dkey(p);if(!k)return;const age=Math.max(0,(now-keyToTime(k))/DAY),b=isNew(p)?0:age<=365?1:age<=1095?2:-1;if(b<0)return;
-    const [a0,a1,r0,r1]=bands[b],f=Math.min(1,Math.max(0,(age-a0)/(a1-a0))),si=Math.max(0,secs.indexOf(sectorOf(p)));
-    groups[b].push({p,k:fp(p),b,si,z:WEIGHT[designOf(p)],r:(r0+f*(r1-r0))*R,r0:r0*R,r1:r1*R,a:(si+.1+.8*hash(fp(p)))*st});});
-  const SZ=[[0,4.6,6.4,8.6],[0,2.4,3.6,5],[0,2.2,3.3,4.6]];
+    all.push({p,k:fp(p),b,si:Math.max(0,secs.indexOf(sectorOf(p))),z:WEIGHT[designOf(p)],age});});
+  // Busy topics get a wider slice, so their dots have room; no slice is narrower than its name needs.
+  const ink=all.reduce((a,d)=>{(a[d.si]=a[d.si]||[0,0,0])[d.b]+=SZ[d.b][d.z]**2;return a;},[]);
+  const tot=[0,1,2].map(b=>ink.reduce((s,x)=>s+(x?x[b]:0),0)||1);
+  const need=secs.map((_,i)=>ink[i]?Math.max(...[0,1,2].map(b=>ink[i][b]/tot[b]*Math.min(1,tot[b]/(b?900:1100)))):0),sum=need.reduce((a,b)=>a+b,0)||1;
+  const minW=N>7?29:33,free=360-N*minW,mix=Math.min(1,all.length/60);
+  const width=need.map(n=>minW+free*(mix*n/sum+(1-mix)/N)),lo=[];width.reduce((a,w,i)=>{lo[i]=a;return a+w;},0);
+  const labels=secs.map((s,i)=>{const a=(lo[i]+width[i]/2)*RAD,t=tLab(m,s),w=t.length*fs*.53/2;let x=cx+(R+1)*Math.sin(a),y=cy-(R+1)*Math.cos(a);
+    x=Math.min(W-12-w,Math.max(12+w,x));return {s,t,x,y,w:w+7,h:fs*.5+4};});
+  for(let k=0;k<6;k++)labels.forEach((A,i)=>{const B=labels[(i+1)%N],ox=A.w+B.w-Math.abs(A.x-B.x),oy=A.h+B.h-Math.abs(A.y-B.y);if(ox<=0||oy<=0)return;
+    if(Math.abs(A.x-cx)>R*.62){const v=(oy+1)/2*(A.y<B.y?-1:1);A.y+=v;B.y-=v;}else{const v=(ox+1)/2*(A.x<B.x?-1:1);A.x+=v;B.x-=v;}});
+  const rings=[[.5,'3 months'],[.76,'1 year']].map(([k,t])=>({t,x:cx,y:cy+R*k,w:t.length*fs*.23+6,h:fs*.4+3,ring:1})),block=labels.concat(rings);
+  const groups=[0,1,2].map(b=>all.filter(d=>d.b===b));
   groups.forEach((g,b)=>{
     if(!g.length)return;
-    const area=Math.PI*R*R*(bands[b][3]**2-bands[b][2]**2),sum=g.reduce((s,d)=>s+Math.PI*(SZ[b][d.z]*q)**2,0);
-    const k=Math.min(1,Math.sqrt(area*(b?.13:.24)/sum))*q;
-    g.forEach(d=>{d.s=Math.max(b?1.15:2.6,SZ[b][d.z]*k);});
-    const gap=b?1.6:3;
-    // Dots that would touch are eased apart inside their own topic and period.
-    for(let it=0;it<26;it++){
-      g.forEach(d=>{d.x=d.r*Math.sin(d.a*RAD);d.y=-d.r*Math.cos(d.a*RAD);d.dx=d.dy=0;});
-      let moved=0;
-      for(let i=0;i<g.length;i++)for(let j=i+1;j<g.length;j++){
-        const A=g[i],B=g[j];if(Math.abs(A.si-B.si)>1&&Math.abs(A.si-B.si)<secs.length-1)continue;
-        let dx=B.x-A.x,dy=B.y-A.y,D=Math.hypot(dx,dy),min=A.s+B.s+gap;if(D>=min)continue;
-        if(D<.01){dx=.5-hash(A.k);dy=.5-hash(B.k);D=Math.hypot(dx,dy)||1;}
-        const f=(min-D)/D*.5;A.dx-=dx*f;A.dy-=dy*f;B.dx+=dx*f;B.dy+=dy*f;moved++;}
+    const [a0,a1,r0,r1]=bands[b],gap=b?1.3:2.2;
+    // One scale for the whole ring, set by its fullest slice, so size always means the same thing.
+    let k=1;for(let i=0;i<N;i++){const mine=g.filter(d=>d.si===i);if(!mine.length)continue;const area=width[i]/360*Math.PI*R*R*(r1*r1-r0*r0)*(b?.8:.92);
+      let l=0,h=1;for(let n=0;n<14;n++){const x=(l+h)/2;mine.reduce((s,d)=>s+Math.PI*(SZ[b][d.z]*q*x+gap/2)**2,0)<area*.62?l=x:h=x;}k=Math.min(k,l>.99?1:l);}
+    const floor=b?[0,1.05,1.5,2]:[0,2,2.9,3.9];
+    g.forEach(d=>{const f=Math.min(1,Math.max(0,(d.age-a0)/(a1-a0)));d.s=Math.max(floor[d.z]*Math.min(1,q),SZ[b][d.z]*q*k);d.r0=r0*R;d.r1=r1*R-(b===0?d.s*.6:0);d.r=d.r0+f*(d.r1-d.r0);
+      d.a=lo[d.si]+width[d.si]*(.06+.88*hash(d.k));d.x=d.r*Math.sin(d.a*RAD);d.y=-d.r*Math.cos(d.a*RAD);});
+    for(let it=0;it<70;it++){
+      let moved=0;const bySec={};g.forEach(d=>{d.dx=d.dy=0;(bySec[d.si]=bySec[d.si]||[]).push(d);});
+      Object.values(bySec).forEach(L=>{for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){
+        const A=L[i],B=L[j],min=A.s+B.s+gap;let dx=B.x-A.x;if(dx>min||dx<-min)continue;let dy=B.y-A.y;if(dy>min||dy<-min)continue;
+        let D=Math.hypot(dx,dy);if(D>=min)continue;if(D<.01){dx=.5-hash(A.k);dy=.5-hash(B.k);D=Math.hypot(dx,dy)||1;}
+        const f=(min-D)/D*.52;A.dx-=dx*f;A.dy-=dy*f;B.dx+=dx*f;B.dy+=dy*f;moved++;}});
+      g.forEach(d=>{let x=d.x+d.dx,y=d.y+d.dy;
+        block.forEach(l=>{const X=l.x-cx,Y=l.y-cy,ex=l.w+d.s-Math.abs(x-X),ey=l.h+d.s-Math.abs(y-Y);if(ex<=0||ey<=0)return;moved++;
+          if(ex<ey)x+=(x<X?-1:1)*ex;else y+=(y<Y||(l.ring&&y===Y)?-1:1)*ey;});
+        let r=Math.hypot(x,y),a=norm360(Math.atan2(x,-y)/RAD);const w=width[d.si],pad=Math.min(w*.4,(d.s+1)/Math.max(r,1)/RAD);let rel=a-lo[d.si];if(rel>180+w/2)rel-=360;if(rel<-180+w/2)rel+=360;
+        a=lo[d.si]+Math.min(w-pad,Math.max(pad,rel));r=Math.min(d.r1,Math.max(d.r0,r));d.x=r*Math.sin(a*RAD);d.y=-r*Math.cos(a*RAD);});
       if(!moved)break;
-      g.forEach(d=>{const x=d.x+d.dx,y=d.y+d.dy;let r=Math.hypot(x,y),a=norm360(Math.atan2(x,-y)/RAD);
-        const lo=d.si*st,pad=Math.min(st*.3,(d.s+1.5)/Math.max(r,1)/RAD);let rel=a-lo;if(rel>180)rel-=360;if(rel<-180)rel+=360;
-        d.a=lo+Math.min(st-pad,Math.max(pad,rel));d.r=Math.min(d.r1,Math.max(d.r0,r));});
     }
-    g.forEach(d=>{d.x=cx+d.r*Math.sin(d.a*RAD);d.y=cy-d.r*Math.cos(d.a*RAD);
-      labels.concat(rings).forEach(l=>{const ex=l.w+d.s,ey=l.h+d.s;if(Math.abs(d.x-l.x)<ex&&Math.abs(d.y-l.y)<ey)d.y=l.y+(d.y<l.y?-1:1)*(ey+hash(d.k+'y')*R*.055);});
-      d.a=norm360(Math.atan2(d.x-cx,cy-d.y)/RAD);});
+    g.forEach(d=>{d.x+=cx;d.y+=cy;d.a=norm360(Math.atan2(d.x-cx,cy-d.y)/RAD);});
   });
-  return {W,H,R,cx,cy,st,fs,labels,rings,dots:groups[2].concat(groups[1],groups[0])};
+  return {W,H,R,cx,cy,lo,fs,labels,rings,dots:groups[2].concat(groups[1],groups[0])};
 }
 function radarHTML(m,g){
-  const f=n=>n.toFixed(1),{W,H,R,cx,cy,st,fs}=g,n=MEDS[m].sectors.length,id='mk-'+m;
+  const f=n=>n.toFixed(1),{W,H,R,cx,cy,lo,fs}=g,n=lo.length,id='mk-'+m;
   let l='';
   [[1.33,.12],[1.68,.07],[2.06,.045]].forEach(([k,o])=>{l+='<circle cx="'+f(cx)+'" cy="'+f(cy)+'" r="'+f(R*k)+'" stroke-opacity="'+o+'"/>';});
-  for(let i=0;i<n;i++){const a=i*st*RAD;l+='<path d="M'+f(cx+R*.1*Math.sin(a))+' '+f(cy-R*.1*Math.cos(a))+'L'+f(cx+R*Math.sin(a))+' '+f(cy-R*Math.cos(a))+'" stroke-opacity=".1"/>';}
+  for(let i=0;i<n;i++){const a=lo[i]*RAD;l+='<path d="M'+f(cx+R*.1*Math.sin(a))+' '+f(cy-R*.1*Math.cos(a))+'L'+f(cx+R*Math.sin(a))+' '+f(cy-R*Math.cos(a))+'" stroke-opacity=".1"/>';}
   [[.5,.42],[.76,.27],[1,.27]].forEach(([k,o])=>{l+='<circle cx="'+f(cx)+'" cy="'+f(cy)+'" r="'+f(R*k)+'" stroke-opacity="'+o+'"/>';});
   const cut=g.labels.concat(g.rings).map(b=>'<rect x="'+f(b.x-b.w)+'" y="'+f(b.y-b.h)+'" width="'+f(2*b.w)+'" height="'+f(2*b.h)+'" fill="#000"/>').join('');
   const dots=g.dots.map(d=>'<circle class="'+(d.b?'o':'w')+'" data-k="'+esc(d.k)+'" cx="'+f(d.x)+'" cy="'+f(d.y)+'" r="'+f(d.s)+'"/>').join('');
@@ -900,7 +937,7 @@ function radarHTML(m,g){
   return '<div class="sweep" style="width:'+f(2*R)+'px;height:'+f(2*R)+'px;left:'+f(cx-R)+'px;top:'+f(cy-R)+'px"></div>'+
     '<svg viewBox="0 0 '+f(W)+' '+f(H)+'" width="'+f(W)+'" height="'+f(H)+'" role="img" aria-label="'+MEDS[m].name+' radar: '+g.dots.length+' records from the last three years, '+nn+' from the last three months. The same records are listed under Evidence.">'+
     '<mask id="'+id+'" maskUnits="userSpaceOnUse" x="'+(-W)+'" y="'+(-H)+'" width="'+3*W+'" height="'+3*H+'"><rect x="'+(-W)+'" y="'+(-H)+'" width="'+3*W+'" height="'+3*H+'" fill="#fff"/>'+cut+'</mask>'+
-    '<g mask="url(#'+id+')" fill="none" stroke="#fff">'+l+'</g><g class="dots">'+dots+'</g><circle class="sel" r="0"/><circle cx="'+f(cx)+'" cy="'+f(cy)+'" r="3.6" fill="#fff"/>'+lab+'</svg>';
+    '<g mask="url(#'+id+')" fill="none" stroke="#fff">'+l+'</g><g class="dots">'+dots+'</g><circle class="sh2" r="0"/><circle class="sel" r="0"/><circle class="top" r="0"/><circle cx="'+f(cx)+'" cy="'+f(cy)+'" r="3.6" fill="#fff"/>'+lab+'</svg>';
 }
 /* The sweep never stops: a quick first turn reveals the new papers, then one slow turn every TURN
    seconds. Dots light up as it passes. Both medicines share one clock, so they move together. */
@@ -942,7 +979,8 @@ const NEW='#7df2cd';
 function point(m,box){
   const g=geo[m],p=leadOf(m),sel=box.querySelector('.sel');if(!g||!sel)return;
   const d=p&&g.dots.find(x=>x.k===fp(p)),sec=p?sectorOf(p):'';
-  if(d){sel.setAttribute('cx',d.x.toFixed(1));sel.setAttribute('cy',d.y.toFixed(1));sel.setAttribute('r',(d.s+(d.b?5:6.5)).toFixed(1));sel.classList.toggle('old',!!d.b);}else sel.setAttribute('r','0');
+  // The chosen dot is redrawn on top, with a clear gap and a white ring, so it shows even in a crowd.
+  [['.sh2',6.2],['.sel',4.6],['.top',.6]].forEach(([c,add])=>{const e=box.querySelector(c);if(!e)return;e.setAttribute('r',d?(Math.max(d.s,2.6)+add).toFixed(1):'0');if(d){e.setAttribute('cx',d.x.toFixed(1));e.setAttribute('cy',d.y.toFixed(1));}e.classList.toggle('old',!!(d&&d.b));});
   box.querySelectorAll('.sl').forEach(e=>e.classList.toggle('on',e.dataset.s===sec));
 }
 function drawRadar(m,turn){
@@ -966,7 +1004,7 @@ function leadHTML(m){
   if(!p){const f=LIB[m].meta.failed&&!searching;
     return '<div class="tx"><h2 class="wait">'+(f?'The sources could not be reached.':'Reading the literature')+'</h2><p class="src">'+(f?'Check your connection, then try again.':'The first visit reads every record, once. Dots appear as each source answers.')+'</p></div>';}
   const s=nl.filter(sinceVisit).length;
-  return num+'<button class="tx" data-k="'+esc(fp(p))+'"><small>'+esc(typeLine(p))+'</small><h2>'+esc(shortTitle(p))+'</h2><p class="src"><span>'+esc([venue(p),fmtDate(p)].filter(Boolean).join(', '))+'</span>'+ARROW+'</p></button>'+
+  return num+'<button class="tx" data-k="'+esc(fp(p))+'"><small>'+esc(typeLine(p))+'</small><h2>'+esc(shortTitle(p))+'</h2><p class="src"><span>'+esc([fmtDate(p),venue(p)].filter(Boolean).join(', '))+'</span>'+ARROW+'</p></button>'+
     '<span class="hid" data-since="'+s+'"></span>';
 }
 function statHTML(m){
@@ -1015,11 +1053,11 @@ function head(inner,cls){return '<div class="hd '+(cls||'')+'" style="--bg:'+M()
 let shown=20,filtersOpen=false;
 function base(){
   const q=norm(view.q).trim().split(/\s+/).filter(Boolean);
-  return PS().filter(p=>(view.show!=='new'||isNew(p))&&(view.show!=='since'||sinceVisit(p))&&(view.show!=='saved'||isSaved(p))&&
+  return PS().filter(p=>(view.show!=='new'||isNew(p))&&(view.show!=='since'||sinceVisit(p))&&(view.show!=='saved'||isSaved(p))&&(view.show!=='named'||medOf(p).rx.test(p.title))&&
     (!view.topic||domainsOf(p).includes(view.topic)||sectorOf(p)===view.topic)&&
     (!q.length||(()=>{const h=norm([p.title,p.abstract,p.journal,(p.au||[]).join(' '),p.pmid,trialName(p)].join(' '));return q.every(w=>h.includes(w));})()));
 }
-const SHOW=[['all','Everything'],['new','New, last three months'],['since','Added since your last visit'],['saved','Saved']];
+const SHOW=[['all','Everything'],['named','Named in the title'],['new','New, last three months'],['since','Added since your last visit'],['saved','Saved']];
 function rowHTML(p){
   const t=trialName(p),n=nOf(p),ph=phaseOf(p),ind=indicationOf(p);
   const meta=[t||view.lvl==='rct'?ph:TYPE[designOf(p)],[venue(p),fmtDate(p)].filter(Boolean).join(', ')].filter(Boolean).join('. ');
