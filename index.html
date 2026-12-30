@@ -336,15 +336,16 @@ function designOf(p){
   // A cohort that borrows a trial's criteria is still a cohort.
   const cohortT=/\bcohort\b|real[\s-]world|registry|observational|retrospective|emulat/.test(t)&&!/randomi[sz]ed/.test(t);
   const named=new Set(t.match(TRIAL_NAMES)||[]).size,fromTrial=fRct||named||/phase (?:[1-4]|i{1,3})[ab]?\b|\btulip\b/.test(t)||/\btulip\b/.test(b)||new Set(b.match(TRIAL_NAMES)||[]).size;
+  const ts=t.slice(t.lastIndexOf(': ')+1).trim();
+  if(!/patient[\s-]reported|post[\s-]?hoc|pooled|secondary|sub-?group|\btrials\b|protocol/.test(t)&&/^(?:an? |the )?[^:]*(?:randomi[sz]ed|double[\s-]blind|placebo[\s-]controlled)[^:]*\b(?:trial|study)(?: \([^)]*\))?\.?$/.test(/^(?:an? )/.test(ts)?ts:/ in an? (randomi[sz]ed|double)/.test(t)?t.slice(t.search(/ in an? (?:randomi[sz]ed|double)/)+4):''))return set('rct',p.title,'Title');
   // Later papers from a trial: patient-reported outcomes, biomarkers, subgroups, several trials together.
   if(!cohortT&&fromTrial&&(/patient[\s-]reported|quality of life|biomarker|subgroup|sub-?study|exploratory|by baseline|according to|\btrials\b|pharmacodynamic|signatures?\b|proteom|protein|metabolom|metabolit|transcriptom|gene expression|mediators|leukocyte|serolog|hematologic param|haematologic param|laboratory|markers?\b|sub-?analys|attainment|discriminat|responders|definition|exposure[\s-]response|population pharmacokinetic|model(?:l)?ing|(?:dose|dosage) (?:regimen )?selection|optimal dosage/.test(t)||named>1)&&!TITLE_REVIEW.test(t)&&!fRev&&!REVIEW_TEXT.test(b))return set('posthoc',p.title,'Title');
-  const ts=t.slice(t.lastIndexOf(': ')+1).trim();
-  if(!/post[\s-]?hoc|pooled|secondary|sub-?group|\btrials\b|protocol/.test(t)&&/^(?:an? |the )?[^:]*(?:randomi[sz]ed|double[\s-]blind|placebo[\s-]controlled)[^:]*\b(?:trial|study)(?: \([^)]*\))?\.?$/.test(/^(?:an? )/.test(ts)?ts:/ in an? (randomi[sz]ed|double)/.test(t)?t.slice(t.search(/ in an? (?:randomi[sz]ed|double)/)+4):''))return set('rct',p.title,'Title');
   const rev=!fRct&&(fRev||TITLE_REVIEW.test(t)||REVIEW_JOURNAL.test(j)||REVIEW_TEXT.test(b));
   // Dose, exposure and QT models re-use trial data.
   if(!fRev&&!TITLE_REVIEW.test(t)&&/population pharmacokinetic|exposure[\s-]response|concentration[^a-z]{1,3}qtc|pharmacometric|pharmacokinetic(?:[\/-]pharmacodynamic)? model|qtc? interval/.test(t))return set('posthoc',p.title,'Title');
   if(cohortT&&!fRct&&!rev)return set('rwe',p.title,'Title');
   if(!rev&&/randomi[sz]ed[, ]+(?!(?:controlled |clinical )*trials\b)|(?:pharmacokinetic|safety|tolerability)[^.]* in (?:\w+ )?healthy (?:\w+ )?(?:volunteers|subjects|participants|adults)|double[\s-]blind|placebo[\s-]controlled|(?:vs\.?|versus|or) placebo|phase (?:[1-4]|i{1,3})[ab]?\b|\btulip[\s-]?(?:1|2|sc|lte)\b|\b(?:baxhtn|bax24|baxasia|brightn|fightn)\b/.test(t)){
+    if(!fRct&&!p.kind&&b.length>500&&!/randomi[sz]|double[\s-]blind|placebo|phase \S+ (?:trial|study)|volunteers/.test(t)&&!STRUCT.test(b)&&!ownSentence(p,/random|patients|participants/))return set('other','','');
     const ph=!fRct&&ownSentence(p,/post[\s-]?hoc|pooled (?:data|analys)|data (?:were|was) pooled/);return ph?set('posthoc',ph,'Abstract'):set('rct',p.title,'Title');}
   if(tm('case')&&!(/portrait/.test(t)))return set('case',p.title,'Title');
   const ownPts=()=>/\b\d+ patients\b/.test(t)||ownSentence(p,/patients (?:[\w-]+ ){0,4}(?:were|was) |we (?:\w+ )?(?:included|analy[sz]ed|studied|treated|reviewed)|study included/);
@@ -352,6 +353,7 @@ function designOf(p){
   if(tm('rwe')&&!((fRev||REVIEW_TEXT.test(b)||/revisiting/.test(t))&&!ownPts()))return set('rwe',p.title,'Title');
   if(/pharmacovigilance|\bfaers\b|disproportionality|adverse event report|eudravigilance|propensity|(?:cent(?:er|re)|hospital|monocentric) experience|experience of (?:\w+ )?cent|real[\s-]life|vida real|vie reelle|clinica real|echten welt|retrospektiv|analisis descriptivo|descriptive analysis|\bazahar\b/.test(t)&&!TITLE_OTHER.test(t)&&!(fRev&&!ownPts()))return set('rwe',p.title,'Title');
   if(/case rep/.test(j))return set('case',p.journal,'Journal name');
+  if(!named&&/tulip[\s-]?1(?: \([^)]*\))? and (?:tulip[\s-]?)?2(?: \([^)]*\))? (?:trials )?were|recently, a phase \S+ (?:[\w-]+ )?trial was conducted/.test(b))return set('posthoc',ownSentence(p,/tulip[\s-]?1|we aim/)||p.title,'Abstract');
   if(fRct){const ph=ownSentence(p,/post[\s-]?hoc|pooled (?:data|analys)|secondary analys|subgroup analys/);return ph?set('posthoc',ph,'Abstract'):set('rct','Publication type: '+fRct,'PubMed record');}
   if(pt(/case reports?/))return set('case','Publication type: '+pt(/case reports?/),'PubMed record');
   if(rev){
@@ -367,7 +369,7 @@ function designOf(p){
   s=ownSentence(p,/we (?:report|describe) (?:on )?(?:a|an|one|two|three|four|five|six|\d+) (?:\w+ ){0,3}(?:patients?|cases?|wom[ae]n|m[ae]n|girl|boy)|\bcase series\b|(?:a|an) \d+[\s-]year[\s-]old/)||(/\ban? \d+[\s-]year[\s-]old (?:\w+ ){0,2}(?:woman|man|patient|female|male|girl|boy)/.test(b)?sentenceAt(p.abstract,b.search(/\ban? \d+[\s-]year[\s-]old/)):'');if(s)return set('case',s,'Abstract');
   s=ownSentence(p,/real[\s-](?:world|life)|registry|observational|retrospective|retrospectiv|prospective cohort|prospective (?:[\w-]+ )?study|\bcohort|cohorte|multicent|we treated \w+ patients|medical records|chart review|routine (?:care|practice)|claims/);if(s)return set('rwe',s,'Abstract');
   if(pt(/observational study|multicenter study/))return set('rwe','Publication type: '+pt(/observational study|multicenter study/),'PubMed record');
-  if(!fRev&&!TITLE_REVIEW.test(t)&&/anifrolumab|baxdrostat/.test(t)&&/\bsuccessful(?:ly)?\b|\bfirst reported use\b|\brapid (?:clinical )?(?:response|resolution|improvement|efficacy)\b|\bsustained remission\b|anifrolumab[\s-]induced|induced by (?:intravenous |subcutaneous )?anifrolumab(?=[:.?,]|$)|\bresponding to\b|erfolgreich|\bun cas de\b|\ben un paciente\b|fallserie|serie de casos|\bin a de novo\b/.test(t))return set('case',p.title,'Title');
+  if(!fRev&&!TITLE_REVIEW.test(t)&&/anifrolumab|baxdrostat/.test(t)&&/\bsuccessful(?:ly)?\b|\bfirst reported use\b|\brapid (?:clinical |[\w-]+ and [\w-]+ )?(?:response|resolution|improvement|efficacy)\b|\bsustained remission\b|anifrolumab[\s-]induced|induced by (?:intravenous |subcutaneous )?anifrolumab(?=[:.?,]|$)|\bresponding to\b|erfolgreich|\bun cas de\b|\ben un paciente\b|fallserie|serie de casos|\bin a de novo\b/.test(t))return set('case',p.title,'Title');
   return set('other','','');
 }
 
@@ -380,9 +382,9 @@ function patientsOf(p){
   p._nq=null;p._n=null;
   const U={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19},
     T={twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
-  const d=designOf(p),W='(?:'+Object.keys(T).join('|')+')(?:[\\s-](?:one|two|three|four|five|six|seven|eight|nine))?|'+Object.keys(U).reverse().join('|');
+  const d=designOf(p),W='(?:'+Object.keys(T).join('|')+')(?:[\\s-](?:one|two|three|four|five|six|seven|eight|nine|\\d))?|'+Object.keys(U).reverse().join('|');
   const NUM='(\\d{1,3}(?:(?:'+(d==='meta'?', ?| ':',| ')+')\\d{3})+|\\d{1,6}|'+W+')',WHO='(?:patients?|patientes|pacientes|participants|subjects|adults|adolescents|individuals|volunteers|women|men|children'+(d==='case'?'|cases?':'')+')',MID='(?:(?!(?:in|of|with|from|and|or|to|at|for|en|de|con|a|by|vs|years?|weeks?|months?|days?|mg|meses|semanas|centers?|centres?)\\b)[a-z][\\w/-]*,? ){0,4}?';
-  const val=x=>{x=x.trim();if(/^\d/.test(x))return +x.replace(/[, ]/g,'');const [t,u]=x.split(/[\s-]/);return (T[t]||U[t]||0)+(u?U[u]:0);};
+  const val=x=>{x=x.trim();if(/^\d/.test(x))return +x.replace(/[, ]/g,'');const [t,u]=x.split(/[\s-]/);return (T[t]||U[t]||0)+(u?U[u]||+u||0:0);};
   const all=(t,g)=>[...t.matchAll(new RegExp('(?<![\\w.,/%-]|[a-z] ?= ?)'+NUM+'(?:[\\s-]|\\s)'+(g||MID)+WHO+'\\b','g'))].map(m=>({v:val(m[1]),i:m.index,e:m.index+m[0].length}));
   const done=(n,q,src)=>{if(n<1||n>200000)return null;p._nq={q:String(q).trim().slice(0,700),src};return p._n=n;};
   const t=norm(p.title);
@@ -392,6 +394,13 @@ function patientsOf(p){
   if(d==='case'&&/case report(?!s)|\ba case of|\bin a (?:\w+ )?(?:woman|man|patient)|chez une patiente|chez un patient|en un paciente/.test(t)){done(1,p.title,'Title (case report)');p._nq.ok=true;return 1;}
   const VERB='(?:underwent|randomi[sz]ed|(?:was|were|have been|had been) (?:\\w+ )?(?:randomi[sz]ed|randomly|enrolled|included|recruited|assigned|analy[sz]ed|identified|evaluated|assessed|reviewed|treated|studied|followed)|enrolled|included|received|commenced|initiated|participated)';
   const LEAD='(?:total of|overall,?|of the|out of the|randomi[sz]ed|enrolled|enrolling|included|includes|including|recruited|comprising|comprised|involving|involved|study of|series of|series describes|records of|cohort of|data (?:of|from)|analy[sz]ed|identified|evaluated|reviewed|treated|describe|report|present|presents|with a total of|of)';
+  if(d==='rct'||d==='rwe'){
+    // "217 were randomly assigned", "patients (n = 305) were randomized"
+    const n=norm(absOf(p)),r=new Set([...n.matchAll(/(?<![\w.,/%-])(\d{1,3}(?:,\d{3})+|\d{2,5}) (?:(?:eligible |adult )?(?:patients|participants|adults|subjects) )?(?:were|underwent) (?:then )?random(?:ly|i[sz]ed|i[sz]ation)\b/g),...n.matchAll(/(?:patients|participants|adults|subjects) \(n ?= ?(\d[\d,]*)\) (?:were|underwent) (?:then )?random/g)].map(m=>+m[1].replace(/,/g,'')));
+    if(r.size===1){const v=[...r][0],x=absOf(p).split(/(?<=[.!?])\s+(?=[A-Z0-9(])/).find(x=>norm(x).replace(/,/g,'').includes(String(v)+' ')||x.includes('n = '+v));if(x)return done(v,x,'Abstract');}
+    const ext=n.match(/of (?:the )?\d+ patients who completed [^.]{0,40}, (\d+) (?:\([^)]*\) )?(?:enrolled|entered|continued)/);
+    if(ext)return done(+ext[1],absOf(p).split(/(?<=[.!?])\s+(?=[A-Z0-9(])/).find(x=>norm(x).includes('who completed')&&x.includes(ext[1])),'Abstract');
+  }
   let best=null;
   absOf(p).split(/(?<=[.!?])\s+(?=[A-Z0-9(])|(?<=[a-z][.])(?=[A-Z][a-z]+[A-Z ])/).forEach((x,k)=>{
     const n=norm(x);if(FUTURE.test(n)||/\b(?:aims? to|will (?:be|enrol)|plan(?:s|ned)|expected|estimated|target sample|previous(?:ly)?|healthy (?:controls?|donors?)|subset of|median number|only trial|one trial|single trial|1 rct|screened)\b/.test(n)&&!/total of/.test(n))return;
@@ -404,16 +413,16 @@ function patientsOf(p){
     const v=all(n);if(!v.length)return;const f=v[0],pre=n.slice(Math.max(0,f.i-40),f.i),post=n.slice(f.e).replace(/\s*\([^)]*\)/g,'').slice(0,140);
     const total=/(?:total of|overall,?|out of(?: the)?|^(?:results?: |methods?: )?of(?: the)?|among the)\s*$/.test(pre),verb=new RegExp('^(?:[^.;]|\\.\\d){0,110}?\\b'+VERB+'\\b').test(post),lead=new RegExp('\\b'+LEAD+'(?: the)? *$').test(pre)||(d==='rwe'&&/\b(?:study|cohort|retrospective|registry)\b/.test(n)&&!/%/.test(n)&&/\bin $/.test(pre))||new RegExp('\\b(?:randomi[sz]ed|enrolled) ').test(n.slice(f.i,f.e));
     if(/[\d%\])]\s*of(?: the)?\s*$/.test(pre))return;
-    if(!total&&!verb&&!lead)return;
+    if(!total&&!verb&&!lead&&!(d==='rct'&&/^\s*completed the (?:trial|study)\b/.test(n.slice(f.e))))return;
     // a second group of similar standing means the sentence describes arms, not the study
     const rest=n.slice(f.e),two=v.slice(1).some(y=>y.v>f.v)||/\band (?:\d[\d,]*|\w+teen|\w+ty) (?:\([^)]*\) )?(?:were|was|in|had|with|received|unvaccinated|patients|controls?)\b/.test(rest);
     if(two&&!/(?:total of|among the|(?:^|: ?)of(?: the)?)\s*$/.test(pre)&&!/\bof (?:whom|these|which)\b/.test(rest))return;
-    if(/^\s*(?:who )?(?:completed|withdrew|discontinued|achieved|experienced|responded|had|died|in (?:the )?(?:anifrolumab|baxdrostat|placebo|control))\b/.test(rest)&&!total)return;
+    if(/^\s*(?:who )?(?:completed|withdrew|discontinued|achieved|experienced|responded|had|died|in (?:the )?(?:anifrolumab|baxdrostat|placebo|control))\b/.test(rest)&&!total&&!(d==='rct'&&/^\s*completed the (?:trial|study)\b/.test(rest)))return;
     if(/\b(?:arm|group|subgroup)\b/.test(n.slice(f.i,f.e+70))&&!total&&!/random/.test(n.slice(f.e,f.e+30)))return;
     if((d==='rct'||d==='posthoc')&&f.v<6)return;
     if(d==='posthoc'&&/\bin the \w+ (?:study|trial)\b/.test(n))return;
     if(d==='case'&&f.v>60)return;
-    const sc=(total?2:0)+(/random|enrol|includ|recruit/.test(n.slice(Math.max(0,f.i-40),f.e+60))?2:0)+(verb||lead?1:0)-(k===0?1:0);
+    const sc=(total?2:0)+(/random|enrol|includ|recruit/.test(n.slice(Math.max(0,f.i-40),f.e+60))?2:0)+(verb||lead||/^\s*completed the/.test(rest)?1:0)-(k===0?1:0);
     if(!best||sc>best.sc)best={v:f.v,sc,x};
   });
   if(best&&best.sc>=1)return done(best.v,best.x,'Abstract');
@@ -438,7 +447,8 @@ function indicationOf(p){
     return p._ind;
   }
   const t=norm(p.title+' '+(p.abstract||''));
-  p._ind=OUTSIDE.test(t)?'outside':SLE.test(t)?'label':'';
+  const tt=norm(p.title);
+  p._ind=OUTSIDE.test(tt)?'outside':SLE.test(tt)&&!/\bother (?:auto|dermat|skin|cond)|otras/.test(tt)?(/without (?:associated |concomitant |any )?(?:systemic|sle)|non[\s-]?systemi|off[\s-]label/.test(norm(p.abstract||''))&&/rwe|case/.test(designOf(p))?'outside':'label'):OUTSIDE.test(t)?'outside':SLE.test(t)?'label':'';
   if(p._ind==='outside')for(const [src,lab] of [[p.title,'Title'],[p.abstract,'Abstract']]){
     const m=OUTSIDE.exec(norm(src||''));if(m){p._iq={q:lab==='Title'?src:sentenceAt(src,m.index),src:lab};break;}}
   return p._ind;
@@ -469,7 +479,7 @@ function sectorOf(p){
    Shown only for a trial report whose title, or registration line, carries one name. */
 const TRIALS=[/\bTULIP[\s-]?(?:1|2|SC|LTE|LN)\b/i,/\bMUSE\b/,/\bIRIS\b/,/\bLAVENDER\b/,/\bDAISY\b/,/\bJASMINE\b/,/\bBaxHTN\b/i,/\bBax24\b/i,/\bBaxAsia\b/i,/\bBrigHTN\b/i,/\bFigHTN(?:-CKD)?\b/i,/\bHALO\b/,/\bSPARK\b/,/\bSUNFLOWER\b/,/\bBaxDuo[\w-]*/i];
 const NCT={NCT06034743:'BaxHTN',NCT06168409:'Bax24',NCT06344104:'BaxAsia',NCT05432167:'FigHTN',NCT02446899:'TULIP-2',NCT04877691:'TULIP-SC'};
-const BY_DOI={'10.1681/asn.0000000849':'FigHTN','10.1002/art.70041':'TULIP-SC'};       // abstract and title carry no name; checked by hand
+const BY_DOI={'10.1002/art.39962':'MUSE','10.1136/annrheumdis-2021-221478':'TULIP-LN','10.1136/lupus-2023-000910':'TULIP-LN','10.1002/art.42392':'TULIP-LTE','10.1681/asn.0000000849':'FigHTN','10.1002/art.70041':'TULIP-SC'};       // abstract and title carry no name; checked by hand
 const CANON=Object.fromEntries(['BaxHTN','Bax24','BaxAsia','BrigHTN','FigHTN','TULIP-1','TULIP-2','TULIP-SC','TULIP-LTE','TULIP-LN','MUSE','IRIS','LAVENDER','DAISY','JASMINE','HALO','SPARK','SUNFLOWER'].map(n=>[n.toLowerCase(),n]));
 const canon=n=>{const k=String(n||'').replace(/^tulip[\s-]?/i,'tulip-').toLowerCase();return CANON[k]||n;};
 function trialName(p){return canon(trialNameRaw(p));}
@@ -533,7 +543,7 @@ function load(){
   MED_ORDER.forEach(m=>{const L=LIB[m],S=MEDS[m].store;
     try{L.papers=JSON.parse(localStorage.getItem(S.papers)||'[]')||[];}catch(e){L.papers=[];}
     try{L.meta=JSON.parse(localStorage.getItem(S.meta)||'{}')||{};}catch(e){L.meta={};}
-    L.papers.forEach(p=>{clearCache(p);p._m=m;if(!p.sources)p.sources=[];});});
+    L.papers.forEach(p=>{clearCache(p);p._m=m;if(!p.sources)p.sources=[];});dedupe(m);});
 }
 const clip=(a,len)=>a.length<=len?a:a.slice(0,len-900).replace(/\s\S*$/,'')+' […] '+a.slice(-900).replace(/^\S*\s/,'');
 function save(m){
@@ -745,6 +755,14 @@ const fp=p=>p.doi?'d:'+p.doi.toLowerCase()
   :(p.pmid?'p:'+p.pmid:(p.acrId?'a:'+p.acrId:'t:'+(p.title||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,80)));
 
 const titleKey=t=>{const k=norm(t).replace(/[^a-z0-9]/g,'');return k.length>=40?k:'';};
+function dedupe(m){
+  const L=LIB[m],G=new Map(),drop=new Set();
+  L.papers.forEach(p=>{const k=titleKey(p.title);if(k)(G.get(k)||G.set(k,[]).get(k)).push(p);});
+  G.forEach(g=>{if(g.length<2)return;const second=p=>p.kind==='preprint'||/j\.medcle\.|inplasy/i.test(p.doi||''),lead=g.find(p=>p.pmid&&!second(p))||g.find(p=>!second(p));if(!lead)return;
+    g.forEach(p=>{if(p===lead||!second(p))return;drop.add(p);const a=fp(p),i=prefs.saved.indexOf(a);if(i>=0){prefs.saved.splice(i,1);if(!prefs.saved.includes(fp(lead)))prefs.saved.push(fp(lead));savePrefs();}});});
+  if(drop.size)L.papers=L.papers.filter(p=>!drop.has(p));
+  return drop.size;
+}
 function merge(m,recs,runTs){
   const papers=LIB[m].papers,idx=new Map();
   papers.forEach(p=>{
@@ -781,7 +799,7 @@ function merge(m,recs,runTs){
     if(tk&&!idx.has('n:'+tk))idx.set('n:'+tk,rec);
     added++;
   });
-  return added;
+  return Math.max(0,added-dedupe(m));
 }
 
 const SOURCES=[
@@ -828,7 +846,7 @@ async function runSearch(mode,first){
   searching=false;onDone();
 }
 
-const VERSION='2';
+const VERSION='3';
 /* =====================================================================
    INTERFACE
    ===================================================================== */
@@ -884,7 +902,7 @@ const typeLine=p=>{const n=nOf(p),ph=phaseOf(p);return (ph?ph+' trial':typeName(
 const tLab=(m,t)=>MEDS[m].names[t]||t;
 // On the radar the study type is already named, so its repeat at the end of a title is left off. The study page shows the title in full.
 /* A title as a reader expects it: no congress programme number, no shouting capitals, no closing full stop. The words stay the same. */
-const NAMES=['TULIP','SLE','CKD','IFN','IFNAR1','BICLA','SLEDAI','CLASI','LLDAS','DORIS','EULAR','ACR','RCT','QTc','BP','UACR','eGFR','SGLT2','DNA','RNA','mRNA','COVID-19','UK','USA','EU','PK','PD','HTN','SSc','ANCA','MHC','CYP11B2','Japanese','Japan','Asia','Asian','Chinese','China','European','Europe','American','Korean','African','Egyptian','Spanish','Italian','French','German','Sjogren','Cushing'];
+const NAMES=['TULIP','REASCENT','ANISE','SLE','CKD','IFN','IFNAR1','BICLA','SLEDAI','CLASI','LLDAS','DORIS','EULAR','ACR','RCT','QTc','BP','UACR','eGFR','SGLT2','DNA','RNA','mRNA','COVID-19','UK','USA','EU','PK','PD','HTN','SSc','ANCA','MHC','CYP11B2','Japanese','Japan','Asia','Asian','Chinese','China','European','Europe','American','Korean','African','Egyptian','Spanish','Italian','French','German','Sjogren','Cushing'];
 const NAME_RX=new RegExp('\\b('+NAMES.concat(Object.values(CANON)).map(x=>x.replace(/[-]/g,'[- ]?')).join('|')+')\\b','gi'),NAME_OF=Object.fromEntries(NAMES.map(x=>[x.toLowerCase(),x]));
 function titleOf(p){
   if(p._dt)return p._dt;
@@ -922,7 +940,7 @@ function keyResult(p){
   if(p._kr!==undefined)return p._kr;
   return p._kr=(()=>{
     const a=absOf(p);if(a.length<60)return null;
-    const take=(txt,src)=>{const ss=splitS(txt).filter(x=>!FUND.test(x)&&whole(x)&&!FUTURE.test(norm(x))&&!DEMOG.test(x)&&!onlyWho(x)&&!/^(?:the )?(?:primary|secondary) (?:outcomes?|end ?points?) (?:was|were) (?:the |change)/i.test(x));let o=ss[0]||'';if(ss[1]&&(o+' '+ss[1]).length<260)o+=' '+ss[1];
+    const take=(txt,src)=>{const ss=splitS(txt).filter(x=>!FUND.test(x)&&whole(x)&&!FUTURE.test(norm(x))&&!DEMOG.test(x)&&!onlyWho(x)&&!/^(?:the )?(?:primary|secondary) (?:outcomes?|end ?points?) (?:was|were) (?:the |change)/i.test(x));if(ss[1]&&/^this (?:[\w-]+ ){0,4}(?:represents|is|was) the (?:longest|largest|first)\b/i.test(ss[0]))ss.shift();let o=ss[0]||'';if(ss[1]&&(o+' '+ss[1]).length<260)o+=' '+ss[1];
       if(o.length>340)o=o.slice(0,337).replace(/\s\S*$/,'')+'…';return o.length>25&&!AIM.test(o)?{t:o.trim(),s:src}:null;};
     let m=a.match(/(?:conclusions?(?: and relevance)?|interpretation)\s*:\s*(.+)$/i),r=m&&take(m[1],'the abstract, Conclusions');
     if(r)return r;
@@ -1183,7 +1201,7 @@ function renderEvidence(){
     '<div class="flt"'+(filtersOpen?'':' hidden')+'><label>Topic<select id="ft"><option value="">All topics</option>'+topicsWith().map(([t,c])=>'<option value="'+esc(t)+'"'+(t===view.topic?' selected':'')+'>'+esc(tLab(view.med,t))+' ('+c+')</option>').join('')+'</select></label>'+
     '<label>Show<select id="fs">'+SHOW.map(([v,l])=>'<option value="'+v+'"'+(v===view.show?' selected':'')+'>'+l+'</option>').join('')+'</select></label></div>'+
     '<div id="list">'+listHTML()+'</div>'+
-    '<footer class="srcs"><p><b>Sources.</b> '+sourcesHTML(view.med)+' Duplicates are merged.</p><p id="chk">'+checkLine()+'</p><p><button class="ln" data-a="csv">Download this list as a spreadsheet</button><button class="ln" data-a="checkfile">Download everything for checking</button></p><p>Study type, patient number and topic are read automatically from each title and abstract. Open the paper before you cite it.</p><p>Version '+VERSION+'</p></footer></main>';
+    '<footer class="srcs"><p><b>Sources.</b> '+sourcesHTML(view.med)+' Duplicates are merged.</p><p id="chk">'+checkLine()+'</p><p><button class="ln" data-a="csv">Download this list as a spreadsheet</button></p><p>Study type, patient number and topic are read automatically from each title and abstract. Open the paper before you cite it.</p><details><summary>For the library owner</summary><p><button class="ln" data-a="library">Download the Copilot library</button><button class="ln" data-a="checkfile">Download everything for checking</button></p><p>Version '+VERSION+'</p></details></footer></main>';
   const o=document.querySelector('.lv .on');if(o&&o.scrollIntoView&&!desk())try{o.parentNode.scrollLeft=Math.max(0,o.offsetLeft-24);}catch(_){}
 }
 const checkLine=()=>searching?'<span role="status">'+esc(progressText(srcBusy(view.med)||!srcBusy(other(view.med))?view.med:other(view.med)))+'</span>':(LIB[view.med].meta.lastSearch?'Checked '+esc(fmtWhen(LIB[view.med].meta.lastSearch))+'. ':'')+'<button class="ln" data-a="check">Check now</button> <button class="ln" data-a="rebuild">Read everything again</button>'+(LIB[view.med].full?' This browser has little storage left, so abstracts are kept shortened.':'');
@@ -1195,14 +1213,15 @@ function topicsWith(){
 const CSV_COLS=['Title','Medicine','StudyName','StudyType','Phase','Patients','Topics','Published','Journal','KeyResult','USLabel','PMID','DOI','PaperLink','RadarLink','Status'];
 function csvRow(p){
   const d=dparts(p),two=n=>String(n).padStart(2,'0'),kr=keyResult(p),n=nOf(p),ind=indicationOf(p);
-  return [titleOf(p),medOf(p).name,trialName(p),typeName(p),phaseOf(p),n==null?'':n,[...new Set(domainsOf(p).concat(sectorOf(p)))].filter(t=>t!=='General').map(t=>tLab(p._m,t)).join('; '),
+  const tt=titleOf(p);   // SharePoint holds 255 characters in a title
+  return [tt.length>250?tt.slice(0,248).replace(/\s\S*$/,'')+'…':tt,medOf(p).name,trialName(p),typeName(p),phaseOf(p),n==null?'':n,[...new Set(domainsOf(p).concat(sectorOf(p)))].filter(t=>t!=='General').map(t=>tLab(p._m,t)).join('; '),
     d?d[0]+'-'+two(d[1]||1)+'-'+two(d[2]||1):'',venue(p),kr?kr.t:'',p._m==='ani'&&/nephrit/.test(norm(p.title))?'Lupus nephritis: severe active disease not evaluated, per the US label':ind==='outside'?'Beyond the US label':ind==='label'?'Labelled condition':'Not stated',p.pmid||'',p.doi||'',linkOf(p),baseURL()+studyHash(fp(p)),flags(p).join('. ')||'Journal article'];
 }
-function download(){
-  const L=current(),q=v=>{v=String(v==null?'':v).replace(/\s+/g,' ');if(/^[=+@]/.test(v))v=' '+v;return '"'+v.replace(/"/g,'""')+'"';};
+function download(all){
+  const L=all?allPapers().slice().sort((a,b)=>MED_ORDER.indexOf(a._m)-MED_ORDER.indexOf(b._m)||dkey(b)-dkey(a)):current(),q=v=>{v=String(v==null?'':v).replace(/\s+/g,' ');if(/^[=+@]/.test(v))v=' '+v;return '"'+v.replace(/"/g,'""')+'"';};
   const csv='\ufeff'+[CSV_COLS].concat(L.map(csvRow)).map(r=>r.map(q).join(',')).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-  a.download='evidence-radar-'+M().name.toLowerCase()+'-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},800);
+  a.download=all?'Evidence Library.csv':'evidence-radar-'+M().name.toLowerCase()+'-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},800);
   return csv;
 }
 /* Both medicines with abstracts, to check the automatic labels against the papers. */
@@ -1350,7 +1369,7 @@ document.addEventListener('click',e=>{
   const list=(mm,show)=>{view.med=mm;view.show=show;view.lvl='all';view.topic='';view.q='';go('evidence');};
   ({shownew:()=>list(m,'new'),showsince:()=>list(m,'since'),next:()=>step(m,1),check:()=>runSearch('auto',view.med),
     rebuild:()=>{if(confirm('Read every record again from all sources? This takes a minute or two.'))runSearch('full',view.med);},
-    map:()=>go('map'),csv:()=>download(),checkfile:()=>downloadCheck(),list:()=>go('evidence'),more:()=>{shown+=40;refreshList();},filters:()=>{filtersOpen=!filtersOpen;const f=document.querySelector('.flt');if(f)f.hidden=!filtersOpen;b.setAttribute('aria-expanded',filtersOpen);},
+    map:()=>go('map'),csv:()=>download(),library:()=>download(true),checkfile:()=>downloadCheck(),list:()=>go('evidence'),more:()=>{shown+=40;refreshList();},filters:()=>{filtersOpen=!filtersOpen;const f=document.querySelector('.flt');if(f)f.hidden=!filtersOpen;b.setAttribute('aria-expanded',filtersOpen);},
     clear:()=>{view.q='';view.topic='';view.show='all';shown=20;saveView();renderEvidence();},
     back:()=>{if(history.state&&history.state.sel)history.back();else goBack();},
     save:()=>{const k=fp(p),i=prefs.saved.indexOf(k);i<0?prefs.saved.push(k):prefs.saved.splice(i,1);savePrefs();b.textContent=i<0?'Saved':'Save';b.setAttribute('aria-pressed',i<0);},
